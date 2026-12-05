@@ -120,8 +120,11 @@ diagnostic rather than running someone else's command on your machine.
 - `#research/more` -- extend a research file with further research, filling gaps.
 - `#research/prompt` -- research prior art and alternatives for a prompt, then `#research`
   it.
+- `#research/plan` -- read one research report, verify its recommendation against the
+  target repository, and propose an implementation plan for human review.
 - `#research_swarm` -- launch up to five per-provider independent researchers plus an
-  always-run lead who consolidates their reports; codex + claude researchers plus the
+  always-run lead who consolidates their reports, with optional image, linker, audio,
+  and planning agents (up to ten agents total); codex + claude researchers plus the
   lead by default (three agents), grok, muse, and gemini opt-in via `grok=true` /
   `muse=true` / `gemini=true`,
   or five agents with the default set when `image=true` or `diagrams=true` opts into
@@ -146,11 +149,16 @@ diagnostic rather than running someone else's command on your machine.
   The audio agent forks the lead to run `#research/audio(edition=<audio_edition>)`
   (requires `sase plugin install listen`, or `uv tool install sase-listen`).
   Newly authored narration defaults to `brief`; edition selection never enables audio
-  by itself. A provider that is hard-disabled drops its researcher even when requested; a
+  by itself. An optional planning agent via `plan=true` reads the lead's registered
+  report with `#research/plan` and proposes a plan through the human-reviewed plan gate;
+  `plan_model` defaults to `@xlarge`. It waits only on the lead, never implies the linker,
+  and never delays publication. The planner is the only member that does not use the
+  swarm's `w=0.25` queue weight; it uses the default weight `1.0` because the plan gate
+  can continue into a coder session. A provider that is hard-disabled drops its researcher even when requested; a
   soft-disabled provider still runs its researcher (soft disables never refuse
   explicit model launches). Optional `wait` names agent(s) researchers should wait on
-  before starting; quote the value when listing several (`wait="a,b"`). Each launched
-  segment authors `%q(1.5x, w=0.25)` by default: a `0.25` weight against a capacity
+  before starting; quote the value when listing several (`wait="a,b"`). Research, lead,
+  image, linker, and audio segments author `%q(1.5x, w=0.25)` by default: a `0.25` weight against a capacity
   budget of 1.5 times this machine's effective `max_running_agents` budget.
   `runners` is an optional positive-integer capacity budget with no default; when
   supplied, it replaces the `1.5x` multiplier with an absolute budget on every
@@ -159,13 +167,14 @@ diagnostic rather than running someone else's command on your machine.
   launched agent (lower values start first); omission uses SASE's implicit queue
   priority. Optional `codex_model`, `claude_model`, `grok_model`, `muse_model`,
   `gemini_model`,
-  `lead_model`, `image_model`, `linker_model`, and `audio_model` choose the `.cdx`, `.cld`, `.grk`,
-  `.mus`, `.gem`, `.final`, `.image`, `.linker`, and `.audio` agent models (`audio_edition`,
+  `lead_model`, `image_model`, `linker_model`, `audio_model`, and `plan_model` choose the
+  `.cdx`, `.cld`, `.grk`, `.mus`, `.gem`, `.final`, `.image`, `.linker`, `.audio`, and
+  `.plan` agent models (`audio_edition`,
   default `brief`, chooses the narration edition),
   defaulting to `codex/gpt-6.1-sol@xhigh`, `claude/opus@xhigh`, `grok/grok-4.6@xhigh`,
   `muse/muse-spark-1.3-contributor@xhigh` (carries SASE's `warn` advisory),
   `agy/gemini-4-neon-xhigh` (no `@effort` suffix; SASE's `agy` adapter rejects explicit effort),
-  `@xlarge`, the `image` alias, `@xlarge`, and the `audio` alias.
+  `@xlarge`, the `image` alias, `@xlarge`, the `audio` alias, and `@xlarge`.
   Example: `#research_swarm(codex_model=@codex, claude_model=@opus,
   lead_model=@xlarge): compare approaches`.
   Image example:
@@ -175,6 +184,7 @@ diagnostic rather than running someone else's command on your machine.
   Audio examples (brief by default):
   `#research_swarm(prompt="A research topic", audio=true)`.
   `#research_swarm(prompt="A research topic", audio=true, audio_edition=full)`.
+  Planning example: `#research_swarm(prompt="A research topic", plan=true)`.
   Direct override: `#research/audio(edition=full)`.
   Provider gating needs a host sase that ships the mode-aware `provider_enabled("hard")` /
   `provider_disabled` prompt filters.

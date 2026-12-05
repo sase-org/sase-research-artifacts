@@ -228,6 +228,27 @@ with `sase artifact create -p <audio_path> -k file -l "audio:<episode_id>"` and
 the agent sets `sase var set audio` from `render --json`. A failed TTS render
 sets `audio.ok=false`, registers no artifact, and completes normally.
 
+## `#research/plan` -- Plan a Research Report's Recommendation
+
+Proposes an implementation plan from one research report for human review. Use an
+explicit report reference:
+
+```text
+@research:202612/topic/topic.md #research/plan %m:@xlarge
+```
+
+Or wait on a swarm lead, including when the report name is not known yet:
+
+```text
+%w:research.7r.final #research/plan %m:@xlarge
+```
+
+The macro reads exactly one report with `sase artifact read`, checks the recommendation
+against the target repository, turns open questions into plan decisions, and adds a
+`derives-from` link to the report. If the report recommends not building, it ends with
+an explanation and proposes no plan. `#research_swarm(plan=true)` launches this same
+companion after its lead finishes.
+
 ## `#research/more` -- Extend Existing Research
 
 Extends an existing research markdown file with further research, filling gaps left by
@@ -274,13 +295,15 @@ recommendation, then hands off to `#research` to write it up.
 | `audio`                 | bool | `false`                                 | Opt into `<clan>.audio` (implies the linker)             |
 | `audio_model`           | model | `@audio`                                | Model for `<clan>.audio`                                 |
 | `audio_edition`         | `sase-research-artifacts@audio_edition` | `brief` | Narration edition for `<clan>.audio` (`brief` or `full`) |
+| `plan`                  | bool | `false`                                  | Opt into `<clan>.plan`, which proposes a plan for review and never implies the linker |
+| `plan_model`            | model | `@xlarge`                               | Model for `<clan>.plan`; supplying it alone does not launch the planner |
 
 Quote `wait` when passing several comma-separated agents (`wait="a,b"`); an unquoted
 comma is parsed as a separate macro argument.
 
 A three-agent macro swarm by default (codex + claude researchers plus the lead), up
-to nine launched agents (five researchers, the lead, the image agent, the linker
-agent, the audio agent). Each enabled researcher is rendered from one shared
+to ten launched agents (five researchers, the lead, the image agent, the linker
+agent, the audio agent, and the planning agent). Each enabled researcher is rendered from one shared
 researcher template. `grok=true` /
 `muse=true` / `gemini=true` each add a researcher; `codex=false` (or any provider flag
 `false`) drops one; turning all five off leaves exactly the lead running solo. A
@@ -288,12 +311,13 @@ provider that is hard-disabled drops its researcher even when its boolean input
 is true; a soft-disabled provider still runs its researcher (soft disables never
 refuse explicit model launches). When `image=true`, `diagrams=true`, or `audio=true`
 opts into those segments, the default set runs five agents, because each implies the
-linker; image or diagrams together with audio run six. `diagrams` does not add a
-tenth agent: it runs inside the image segment.
+linker; image or diagrams together with audio run six. `diagrams` does not add an
+agent: it runs inside the image segment. `plan=true` adds one planning agent to any
+combination, without implying the linker or changing the lead's output file.
 Optional `wait` gates only the researchers. Optional `priority`
 applies to every launched agent when supplied (lower values start first); omission uses
-SASE's implicit queue priority. Every launched segment authors `%q(1.5x, w=0.25)`,
-so each member's capacity budget is 1.5 times this machine's effective
+SASE's implicit queue priority. Every non-planner segment authors
+`%q(1.5x, w=0.25)`, so each member's capacity budget is 1.5 times this machine's effective
 `max_running_agents` budget (7.5 capacity units when the effective budget is 5).
 The image opt-in and the linker opt-in author the same directive on their segments.
 `runners` has no default; when supplied, it replaces the `1.5x` multiplier with an
@@ -302,7 +326,7 @@ a positive integer (`1` is the smallest valid budget; four quarter-weight member
 in it, while all five researchers plus the lead -- six quarter-weight members --
 need a budget of at least 2 to run concurrently). Explicit `runners=0` still renders
 as `%q(0, w=0.25)` on every launched segment, and SASE rejects that authored value at launch.
-The nine model inputs can be supplied independently, for example
+The ten model inputs can be supplied independently, for example
 `#research_swarm(codex_model=@codex, claude_model=@opus, lead_model=@xlarge): ...`.
 Omitting them preserves the defaults below. The opt-in image segment uses
 `image_model` (default `@image`), for example
@@ -322,6 +346,14 @@ The opt-in audio segment uses `audio_model` (default `@audio`), for example
 A fresh swarm podcast defaults to brief; supplying `audio_edition` alone never
 launches the audio agent. Edition selection affects newly authored narration,
 not whether audio is enabled.
+The opt-in planner uses `plan_model` (default `@xlarge`), for example
+`#research_swarm(prompt="A research topic", plan=true)`. Supplying `plan_model` alone
+does not launch it. The planner waits only on the lead, reads its registered report
+through `#research/plan`, and proposes a plan through the normal human-reviewed plan
+gate. It runs beside the image, audio, and linker agents; publication never waits for
+plan review. It uses its own queue line at the default weight 1.0 because queue weight
+is inherited through plan review and any later coder session; the other swarm members
+continue to use weight 0.25.
 The `muse-spark-1.3-contributor` default carries SASE's `warn` model advisory
 ("trains on your data"), which is part of why `muse` defaults off. SASE's `agy`
 adapter rejects explicit `@effort` suffixes, so the `gemini_model` default carries
@@ -379,12 +411,18 @@ fails the `.gem` run on other accounts. Override `gemini_model` there when neede
    generated podcast title card. `audio=true` implies the linker, which joins
    all enabled outputs and publishes a listen card. Requires
    `sase plugin install listen` (preferred) or `uv tool install sase-listen`.
+10. **`<clan>.plan`** -- optional; when `plan=true`, waits only on the lead and runs
+    `#research/plan` in a fresh agent. It reads the lead's registered report, verifies
+    the recommendation against the target repository, and proposes a plan for human
+    review. Its queue uses the default weight 1.0. It never implies or delays the
+    image, audio, or linker agents, and publication does not wait for plan review.
 
-The handoff contract: the lead writes `<name>__final.md` (instead of `<name>.md`) and
-registers it only when the linker runs, and the linker derives its output directory
-from that registered label rather than the current date. The linker is an editor, not
-a researcher: it must not add claims or sources, and it leaves the lead's report as
-written when it disagrees with it.
+The handoff contract: the lead writes `<name>__final.md` (instead of `<name>.md`) when
+the linker runs and registers its report whenever the linker or planner runs. The
+"Do not create `<name>/<name>.md`" instruction applies only when the linker runs. The
+linker derives its output directory from the registered label rather than the current
+date. It is an editor, not a researcher: it must not add claims or sources, and it
+leaves the lead's report as written when it disagrees with it.
 
 Execution matrix (default researchers cdx + cld). `diagrams` follows `image` when
 omitted:
@@ -405,6 +443,12 @@ file; `<name>.diagrams.md` is a companion manifest, not a hook-eligible report.
 The narration script and `<name>.diagrams.md` are excluded from both the
 `@research` inventory and the Highlights hook, like the infographic companion
 pages. No MP3 enters the public research repo.
+
+Setting `plan=true` adds exactly one agent to any row above. It does not change the
+lead's output file or the hook-eligible file. A failed lead leaves the planner waiting;
+a planning failure never affects publication. With planning enabled, the clan remains
+active through plan review and any tale coder session, so a whole-clan wait includes
+implementation. Wait on `.final` for findings or `.linker` for the published report.
 
 ### Diagram handoff
 

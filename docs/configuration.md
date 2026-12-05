@@ -113,6 +113,7 @@ Installing this plugin also contributes, through the `sase_config` entry point:
 These are ordinary default-config values and are overridden by project or user config
 through normal layer precedence. `#research_swarm` also accepts per-invocation
 `codex_model`, `claude_model`, `grok_model`, `muse_model`, `gemini_model`, `lead_model`,
-`image_model`, `linker_model`, and `audio_model` overrides
-for each researcher role. The optional linker agent also defaults to `@xlarge`, and the
-optional audio agent defaults to this plugin's `audio` alias.
+`image_model`, `linker_model`, `audio_model`, and `plan_model` overrides
+for the corresponding agent roles. The optional linker agent also defaults to `@xlarge`, and the
+optional audio agent defaults to this plugin's `audio` alias. The optional planning
+agent defaults to `@xlarge` and is enabled only by `plan=true`.

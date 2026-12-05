@@ -86,7 +86,7 @@ def test_distribution_artifacts_use_renamed_identity(
     assert all("sase_research/" not in name for name in names)
 
 
-def test_wheel_contains_provider_defaults_and_all_seven_macros(
+def test_wheel_contains_provider_defaults_and_all_eight_macros(
     built_distributions: Path,
 ) -> None:
     wheel = _single_artifact(built_distributions, "*.whl")
@@ -108,12 +108,13 @@ def test_wheel_contains_provider_defaults_and_all_seven_macros(
         "research_image.md",
         "research_more.md",
         "research_prompt.md",
+        "research_plan.md",
         "research_swarm.md",
     ):
         assert f"{PACKAGE_NAME}/xprompts/{macro}" in names
 
 
-def test_sdist_contains_provider_defaults_and_all_seven_macros(
+def test_sdist_contains_provider_defaults_and_all_eight_macros(
     built_distributions: Path,
 ) -> None:
     sdist = _single_artifact(built_distributions, "*.tar.gz")
@@ -138,6 +139,7 @@ def test_sdist_contains_provider_defaults_and_all_seven_macros(
         "research_image.md",
         "research_more.md",
         "research_prompt.md",
+        "research_plan.md",
         "research_swarm.md",
     ):
         assert macro in names

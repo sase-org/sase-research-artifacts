@@ -43,6 +43,7 @@ def test_default_config_loads_expected_model_aliases_and_bucket() -> None:
     researchers_description = buckets["researchers"]["description"]
     assert researchers_description
     assert "infographic" in researchers_description.lower()
+    assert "planning agent" in researchers_description.lower()
 
 
 def test_default_config_declares_research_tribe() -> None:
@@ -52,6 +53,7 @@ def test_default_config_declares_research_tribe() -> None:
     assert tribe["icon"] == "∴"
     assert tribe["color"] == "#5FD7AF"
     assert "research_swarm" in tribe["description"]
+    assert "plans for review" in tribe["description"]
 
 
 def test_default_config_validates_against_config_schema() -> None:

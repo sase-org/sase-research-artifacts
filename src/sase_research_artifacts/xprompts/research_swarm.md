@@ -2,9 +2,10 @@
 description:
   Launch independent per-provider research agents, then have a lead researcher extend
   and consolidate their findings. Optionally generate an infographic, Mermaid diagrams,
-  and/or a narrated audio edition; `image=true`, `diagrams=true`, or `audio=true`
-  implies a linker agent that publishes the canonical report (with a listen card when
-  audio succeeds).
+  a narrated audio edition, and/or an implementation plan for your review; `image=true`,
+  `diagrams=true`, or `audio=true` implies a linker agent that publishes the canonical
+  report (with a listen card when audio succeeds), while `plan=true` launches a separate
+  planning agent and never implies the linker.
 input:
   - name: prompt
     type: text
@@ -140,11 +141,31 @@ input:
       Narration edition passed to `#research/audio` when `audio=true` (`brief`
       runs about 4 minutes, `full` about 16 minutes). Supplying it alone never
       launches the audio agent and never implies the linker.
+  - name: plan
+    type: bool
+    default: false
+    description:
+      After the lead researcher finishes, launch `<clan>.plan`, which reads the lead's
+      registered report and proposes an implementation plan for your review through
+      `#research/plan`. Runs alongside the image, audio, and linker agents and never
+      implies them.
+  - name: plan_model
+    type: model
+    default: "@xlarge"
+    description:
+      Model alias or provider model for the `<clan>.plan` agent. Supplying it alone never
+      launches the planner.
 macros:
   _queue:
     description: Runner-queue admission shared by every swarm member.
     content: |-
       %q({% if runners is not none %}{{ runners }}{% else %}1.5x{% endif %}, w=0.25{% if priority is not none %}, priority={{ priority }}{% endif %})
+  _plan_queue:
+    description:
+      Planner admission uses the default weight 1.0 because weight is inherited through
+      plan review and into the coder session that may follow.
+    content: |-
+      %q({% if runners is not none %}{{ runners }}{% else %}1.5x{% endif %}{% if priority is not none %}, priority={{ priority }}{% endif %})
   _report_records:
     description:
       Launch-time list of the research reports registered by the awaited agents.
@@ -220,6 +241,12 @@ SASE derives your plan's links from the artifacts you read this turn; use
 Research request:
 
 {{ prompt }}
+{%- if plan %}
+
+A planning agent, `research.{@1}.plan`, will turn your report into an implementation
+plan, so state your verdict (build, don't build, or not yet) plainly and give every
+open question a recommended default.
+{%- endif %}
 
 When you author or carry over Mermaid diagrams, load `/mermaid_diagrams` before
 drafting, even when no image or diagrams companion runs. The skill has the shared
@@ -279,14 +306,18 @@ Steps:
 
    Do not create `<name>/<name>.md`, not even as a placeholder, because the linker
    agent `research.{@1}.linker` publishes it from your report.
+{%- endif %}
+{%- if run_linker or plan %}
 
 5. After the write succeeds, register the consolidated report as a durable snapshot so
-   the linker agent, `research.{@1}.linker`, can find it:
+   {% if run_linker and plan %}the linker agent `research.{@1}.linker` and planning
+   agent `research.{@1}.plan`{% elif run_linker %}the linker agent, `research.{@1}.linker`,{% else %}the
+   planning agent `research.{@1}.plan`{% endif %} can find it:
 
    sase artifact create -p "<absolute-report-path>" -l "research:<repo-relative-report-path>"
 
    Use the consolidated report's actual absolute path and its path relative to the
-   research repo root, for example `research:202609/<name>/<name>__final.md`. Register
+   research repo root, for example `research:202609/<name>/{{ lead_report }}`. Register
    only the consolidated report, and do not pass `--move`. If registration fails,
    report that failure; do not report the task as fully complete.
 {%- endif %}
@@ -622,3 +653,19 @@ Final layout:
 
 %if(should_run={{ audio }}) %id(audio, clan=research.{@1}) %m:{{ audio_model }}
 %wait:research.{@1}.final #_queue #fork:research.{@1}.final #research/audio(edition={{ audio_edition }})
+{%- if plan %}
+---
+
+%if(should_run={{ plan }}) %id(plan, clan=research.{@1}) %m:{{ plan_model }}
+%wait:research.{@1}.final #_plan_queue
+
+You are the planning agent for a research swarm. The request below was the swarm's
+research brief; the lead researcher, `research.{@1}.final`, has already answered it.
+Plan the implementation its report recommends.
+
+Original request (context; already researched):
+
+{{ prompt }}
+
+#research/plan
+{%- endif %}

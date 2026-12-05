@@ -24,8 +24,9 @@ just check      # lint + test
   (`RESEARCH_REF_PROVIDER`) and the `research-highlights` file-hook provider spec
   (`RESEARCH_HIGHLIGHTS_HOOK`), each a pluggy hookimpl object registered under its own
   `sase_artifact_refs` / `sase_file_hooks` entry point.
-- `src/sase_research_artifacts/xprompts/` — the `#research`, `#research/image`,
-  `#research/diagrams`, `#research/more`, `#research/prompt`, and `#research_swarm`
+- `src/sase_research_artifacts/xprompts/` — the `#research`, `#research/audio`,
+  `#research/image`, `#research/diagrams`, `#research/plan`, `#research/more`,
+  `#research/prompt`, and `#research_swarm`
   macros; `#research/diagrams` render-checks Mermaid by the shared skill recipe and
   fails open when no usable CLI is available. They are discovered through the `sase_macros`
   entry point (`sase_xprompts` stays registered as a legacy alias; the packaged

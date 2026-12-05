@@ -68,6 +68,7 @@ assert research_names == {
     "research",
     "research/audio",
     "research/diagrams",
+    "research/plan",
     "research/image",
     "research/more",
     "research/prompt",
@@ -81,7 +82,11 @@ expanded_skill = process_macro_references_with_catalog(
 assert 'Q{{"Is the diagram valid?"}}' in expanded_skill
 assert "#E8F1FB" in expanded_skill
 research_swarm = macros["research_swarm"]
-assert set(research_swarm.local_macros) == {"_queue", "_report_records"}
+assert set(research_swarm.local_macros) == {
+    "_queue",
+    "_plan_queue",
+    "_report_records",
+}
 assert "default: 16" not in research_swarm.content
 
 

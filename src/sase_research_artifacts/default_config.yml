@@ -11,10 +11,10 @@ llm_provider:
         bucket: researchers
     buckets:
       researchers:
-        description: "Research-swarm roles: researchers (codex, claude, grok, muse, gemini), the consolidating lead, the optional linker agent, and the infographic agent."
+        description: "Research-swarm roles: researchers (codex, claude, grok, muse, gemini), the consolidating lead, optional linker, infographic, and planning agents."
 ace:
   tribes:
     research:
       icon: "∴"
       color: "#5FD7AF"
-      description: "Research swarm agents from #research_swarm that ship durable reports instead of code changes."
+      description: "Research swarm agents from #research_swarm that ship durable reports and optional plans for review instead of code changes."

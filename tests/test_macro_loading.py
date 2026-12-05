@@ -65,6 +65,7 @@ def _swarm_segments(
     image: bool = False,
     linker: bool = False,
     audio: bool = False,
+    plan: bool = False,
     diagrams: bool | None = None,
 ) -> list[str]:
     args = dict(named_args)
@@ -74,6 +75,8 @@ def _swarm_segments(
         args["linker"] = "true"
     if audio:
         args["audio"] = "true"
+    if plan:
+        args["plan"] = "true"
     if diagrams is True:
         args["diagrams"] = "true"
     elif diagrams is False:
@@ -212,7 +215,7 @@ def _assert_each_segment_has_one_queue(
     assert all("capacity=" not in segment for segment in segments)
 
 
-def test_all_seven_research_macros_load() -> None:
+def test_all_eight_research_macros_load() -> None:
     assert set(_research_macros()) == {
         "research",
         "research/audio",
@@ -220,8 +223,29 @@ def test_all_seven_research_macros_load() -> None:
         "research/image",
         "research/more",
         "research/prompt",
+        "research/plan",
         "research_swarm",
     }
+
+
+def test_research_plan_macro_contract_loads() -> None:
+    plan = _research_macros()["research/plan"]
+    content = plan.content
+
+    assert not plan.inputs
+    assert "Explicit report" in content and "@research:" in content
+    assert "Waited lead" in content
+    assert _WAIT_ARTIFACTS_LOOP in content
+    assert "Find exactly one report" in content
+    assert "research.<id>.final" in content
+    assert "__final.md" in content and "<name>.md" in content
+    assert "propose no plan" in content
+    assert "overrides the `#plan` instruction" in content
+    assert "defaults to not" in content and "making the change" in content
+    assert "/sase_memory_write" in content
+    assert "relation: derives-from" in content
+    assert "Never wait on, poll" in content
+    assert content.rstrip().endswith("#plan")
 
 
 def test_mermaid_diagram_skill_loads_from_plugin_resources() -> None:
@@ -667,6 +691,8 @@ def test_research_swarm_declares_typed_input() -> None:
         ("audio", "bool"),
         ("audio_model", "model"),
         ("audio_edition", "sase-research-artifacts@audio_edition"),
+        ("plan", "bool"),
+        ("plan_model", "model"),
     ]
     audio_edition = next(arg for arg in xp.inputs if arg.name == "audio_edition")
     assert audio_edition.type.value == "enum"
@@ -695,6 +721,122 @@ def test_research_swarm_declares_typed_input() -> None:
     assert xp.inputs[21].default is False
     assert xp.inputs[22].default == "@audio"
     assert xp.inputs[23].default == "brief"
+    assert xp.inputs[24].default is False
+    assert xp.inputs[25].default == "@xlarge"
+
+
+def test_research_swarm_disabled_plan_preserves_existing_expansions() -> None:
+    cases = (
+        {},
+        {"linker": "true"},
+        {"image": "true", "audio": "true"},
+        {
+            "codex": "false",
+            "claude": "false",
+            "grok": "false",
+            "muse": "false",
+            "gemini": "false",
+        },
+    )
+    for args in cases:
+        baseline = _swarm_body(args)
+        assert _swarm_body({**args, "plan": "false"}) == baseline
+        assert _swarm_body({**args, "plan_model": "codex/planner-custom"}) == baseline
+
+
+def test_research_swarm_plan_true_adds_independent_planner() -> None:
+    segments = _swarm_segments({}, plan=True)
+    assert len(segments) == 4
+    planner = segments[-1]
+    assert "%id(plan, clan=research.{@1})" in planner
+    assert "%m:@xlarge" in planner
+    assert planner.count("%wait:") == 1
+    assert "%wait:research.{@1}.final" in planner
+    assert "#fork:" not in planner
+    assert "%clan(" not in planner
+    assert "w=0.25" not in planner
+    assert "#_report_records" not in planner
+    assert "#research/plan" in planner
+    assert "some topic" in planner
+    assert all("%id(linker" not in segment for segment in segments)
+    assert all("%id(image" not in segment for segment in segments)
+    assert all("%id(audio" not in segment for segment in segments)
+
+    payload = _plan_agent_payloads([planner])[0]
+    # None is the wire form for SASE's default weight of 1.0.
+    assert payload.queue_weight is None
+    assert payload.queue_weight_explicit is False
+    assert payload.queue_capacity is None
+    assert payload.queue_capacity_multiplier == 1.5
+    assert payload.wait_priority is None
+
+    xp = _research_macros()["research_swarm"]
+    assert xp.local_macros["_plan_queue"].content == (
+        "%q({% if runners is not none %}{{ runners }}{% else %}1.5x{% endif %}"
+        "{% if priority is not none %}, priority={{ priority }}{% endif %})"
+    )
+
+
+def test_research_swarm_plan_nudges_only_the_lead() -> None:
+    planned = _swarm_segments({}, plan=True)
+    nudge = "state your verdict (build, don't build, or not yet) plainly"
+    lead = next(segment for segment in planned if "%id:research.{@1}.final" in segment)
+    researchers = [
+        segment for segment in planned if "%id(cdx," in segment or "%id(cld," in segment
+    ]
+    assert nudge in lead
+    assert "give every\nopen question a recommended default" in lead
+    assert all(nudge not in segment for segment in researchers)
+
+    unplanned = _swarm_segments({})
+    assert all(nudge not in segment for segment in unplanned)
+
+
+def test_research_swarm_plan_model_routes_only_to_planner() -> None:
+    segments = _swarm_segments(
+        {"plan_model": "codex/planner-custom", "lead_model": "codex/lead-custom"},
+        plan=True,
+    )
+    planner = segments[-1]
+    assert "%m:codex/planner-custom" in planner
+    assert all("%m:codex/planner-custom" not in segment for segment in segments[:-1])
+    assert "%m:codex/lead-custom" in segments[-2]
+
+
+def test_research_swarm_plan_queue_carries_capacity_and_priority_without_weight() -> (
+    None
+):
+    planner = _swarm_segments({"runners": "8", "priority": "5"}, plan=True)[-1]
+    assert "%q(8, priority=5)" in planner
+    payload = _plan_agent_payloads([planner])[0]
+    assert payload.queue_weight is None
+    assert payload.queue_weight_explicit is False
+    assert payload.queue_capacity == 8
+    assert payload.queue_capacity_multiplier is None
+    assert payload.wait_priority == 5
+
+
+def test_research_swarm_plan_ignores_inbound_wait_and_supports_solo_lead() -> None:
+    segments = _swarm_segments({"wait": "research.0f.final"}, plan=True)
+    planner = segments[-1]
+    assert all("%wait:research.0f.final" not in segment for segment in segments[2:])
+    assert planner.count("%wait:") == 1
+    assert "%wait:research.{@1}.final" in planner
+
+    solo = _swarm_segments(
+        {
+            "codex": "false",
+            "claude": "false",
+            "grok": "false",
+            "muse": "false",
+            "gemini": "false",
+        },
+        plan=True,
+    )
+    assert len(solo) == 2
+    assert "%id:research.{@1}.final" in solo[0]
+    assert "%id(plan, clan=research.{@1})" in solo[1]
+    assert "%wait:research.{@1}.final" in solo[1]
 
 
 def test_research_swarm_rejects_unroutable_model_with_suggestion() -> None:
@@ -729,6 +871,31 @@ def test_research_swarm_has_nine_top_level_segments() -> None:
     assert "%id(image, clan=research.{@1})" in segments[6]
     assert "%id(linker, clan=research.{@1})" in segments[7]
     assert "%id(audio, clan=research.{@1})" in segments[8]
+
+
+def test_research_swarm_plan_true_full_fanout_is_ten_segments() -> None:
+    segments = _swarm_segments(
+        {"grok": "true", "muse": "true", "gemini": "true"},
+        image=True,
+        audio=True,
+        plan=True,
+    )
+    assert len(segments) == 10
+    assert "%id:research.{@1}.final" in segments[5]
+    assert "%id(image, clan=research.{@1})" in segments[6]
+    assert "%id(linker, clan=research.{@1})" in segments[7]
+    assert "%id(audio, clan=research.{@1})" in segments[8]
+    assert "%id(plan, clan=research.{@1})" in segments[9]
+    assert segments[-1] != segments[-2]
+    assert "%wait:research.{@1}.final" in segments[-1]
+    assert "%wait:research.{@1}.linker" not in segments[-1]
+    assert "%wait:research.{@1}.image" not in segments[-1]
+    assert "%wait:research.{@1}.audio" not in segments[-1]
+    assert all("%wait:research.{@1}.plan" not in segment for segment in segments)
+    _assert_each_segment_has_one_queue(segments[:-1])
+    planner = _plan_agent_payloads([segments[-1]])[0]
+    assert planner.queue_weight is None
+    assert planner.queue_weight_explicit is False
 
 
 def test_research_swarm_defaults_to_three_expanded_agents() -> None:
@@ -877,8 +1044,10 @@ def test_research_swarm_dependency_graph_preserved() -> None:
     assert "%if(should_run={{ run_visual }})" in xp.content
     assert "%if(should_run={{ run_linker }})" in xp.content
     assert "%if(should_run={{ audio }})" in xp.content
+    assert "%if(should_run={{ plan }})" in xp.content
     assert "%q(" not in xp.content
     assert xp.local_macros["_queue"].content == _WEIGHTED_QUEUE_TEMPLATE
+    assert "w=0.25" not in xp.local_macros["_plan_queue"].content
     assert _WAIT_ARTIFACTS_LOOP in xp.local_macros["_report_records"].content
 
 
@@ -1010,6 +1179,26 @@ def test_research_swarm_researchers_carry_distinct_suffixes() -> None:
 
     assert f"%wait:research.{first_marker}.cdx" in _first_final
     assert f"%wait:research.{first_marker}.cld" in _first_final
+
+
+def test_research_swarm_planners_carry_distinct_clans() -> None:
+    with patch("sase.core.time.generate_timestamp", return_value="260820_161407"):
+        planners = [
+            record.prompt
+            for record in expand_macro_swarms_with_metadata(
+                [
+                    "#!research_swarm(plan=true): some topic",
+                    "#!research_swarm(plan=true): some topic",
+                ]
+            )
+            if "%id(plan," in record.prompt
+        ]
+
+    assert len(planners) == 2
+    first_marker = "{@research.swarm.260820.161407.0.1!}"
+    second_marker = "{@research.swarm.260820.161407.1.1!}"
+    assert f"%id(plan, clan=research.{first_marker})" in planners[0]
+    assert f"%id(plan, clan=research.{second_marker})" in planners[1]
 
 
 def test_research_swarm_grok_and_muse_opt_in_add_segments() -> None:
@@ -1398,6 +1587,48 @@ def test_research_swarm_lead_renders_registered_reports_via_wait_artifacts(
     assert "{%" not in rendered
 
 
+def test_research_plan_renders_waited_reports_in_both_naming_modes() -> None:
+    artifacts = [
+        {
+            "kind": "markdown",
+            "wait_name": "research.m.final",
+            "label": "research:202610/topic/topic__final.md",
+            "source_path": "/source/topic__final.md",
+            "path": "/artifact/topic__final.md",
+            "ref": "file:final-id",
+        },
+        {
+            "kind": "markdown",
+            "wait_name": "research.n.final",
+            "label": "research:202610/solo/solo.md",
+            "source_path": "/source/solo.md",
+            "path": "/artifact/solo.md",
+            "ref": "file:solo-id",
+        },
+        {
+            "kind": "markdown",
+            "wait_name": "research.m.cdx",
+            "label": "research:202610/topic/topic__cdx.md",
+            "source_path": "/source/topic__cdx.md",
+            "path": "/artifact/topic__cdx.md",
+            "ref": "file:draft-id",
+        },
+    ]
+    plan_macro = _research_macros()["research/plan"]
+
+    with bind_runtime_template_vars(
+        {"wait": SimpleNamespace(chats=[], artifacts=artifacts)}
+    ):
+        rendered = _render_at_launch(expand_single_macro(plan_macro, [], {}))
+
+    assert "research:202610/topic/topic__final.md" in rendered
+    assert "research:202610/solo/solo.md" in rendered
+    assert "research:202610/topic/topic__cdx.md" in rendered
+    assert "ref=file:final-id" in rendered
+    assert "{{" not in rendered
+    assert "{%" not in rendered
+
+
 def test_research_swarm_linker_opt_in_adds_segment() -> None:
     segments = _swarm_segments({}, linker=True)
     assert len(segments) == 4
@@ -1424,6 +1655,27 @@ def test_research_swarm_linker_opt_in_adds_segment() -> None:
     assert "Do not create `<name>/<name>.md`" in final
     assert final.rstrip().endswith("└── <name>__final.md\n```")
     _assert_each_segment_has_one_queue(segments)
+
+
+def test_research_swarm_plan_without_linker_registers_plain_lead_report() -> None:
+    segments = _swarm_segments({}, plan=True)
+    final = segments[-2]
+    assert "Write the consolidated report to `<name>/<name>.md`:" in final
+    assert "sase artifact create" in final
+    assert "research:202609/<name>/<name>.md" in final
+    assert "planning agent `research.{@1}.plan` can find it" in final
+    assert "Do not create `<name>/<name>.md`" not in final
+    assert "research.{@1}.linker" not in final
+
+
+def test_research_swarm_plan_with_linker_registers_for_both_consumers() -> None:
+    segments = _swarm_segments({}, linker=True, plan=True)
+    final = segments[-3]
+    assert final.count("sase artifact create") == 1
+    assert "linker agent `research.{@1}.linker` and planning" in final
+    assert "agent `research.{@1}.plan` can find it" in final
+    assert "research:202609/<name>/<name>__final.md" in final
+    assert "Do not create `<name>/<name>.md`" in final
 
 
 def test_research_swarm_linker_model_routes_to_linker_only() -> None:
