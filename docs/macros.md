@@ -245,7 +245,9 @@ Or wait on a swarm lead, including when the report name is not known yet:
 
 The macro reads exactly one report with `sase artifact read`, checks the recommendation
 against the target repository, turns open questions into plan decisions, and adds a
-`derives-from` link to the report. If the report recommends not building, it ends with
+`derives-from` link to the report. The link is optional lineage: it drops the link
+rather than block the plan when proposal refuses it, naming the report's `research:`
+label in the plan body instead. If the report recommends not building, it ends with
 an explanation and proposes no plan. `#research_swarm(plan=true)` launches this same
 companion after its lead finishes.
 

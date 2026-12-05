@@ -244,6 +244,12 @@ def test_research_plan_macro_contract_loads() -> None:
     assert "defaults to not" in content and "making the change" in content
     assert "/sase_memory_write" in content
     assert "relation: derives-from" in content
+    assert "optional lineage" in content
+    assert "for any reason" in content
+    assert "cutover or other link-store error" in content
+    assert "name the report's" in content and "in the plan body instead" in content
+    assert "sase artifact link import-indexes" in content
+    assert "Never run, or offer the user" in content
     assert "Never wait on, poll" in content
     assert content.rstrip().endswith("#plan")
 

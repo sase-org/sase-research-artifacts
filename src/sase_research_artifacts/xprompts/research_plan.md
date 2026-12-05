@@ -58,8 +58,13 @@ Follow this contract:
    landable one and list the rest as follow-ups.
 8. **Lineage.** Add a plan `links:` entry
    `{ref: <research label>, relation: derives-from, description: <why this report informs the plan>}`.
-   If proposal rejects the link because the label cannot be resolved, remove it; the
-   audited read already records a `read` link.
+   The link is optional lineage. If `sase plan propose` fails because of the `links:`
+   entry or the artifact-link store for any reason, such as an unresolvable label or a
+   cutover or other link-store error, delete the `links:` entry, name the report's
+   `research:` label in the plan body instead, revalidate, and propose again. The
+   audited read already records a `read` link. Never run, or offer the user,
+   artifact-link repair or migration commands such as
+   `sase artifact link import-indexes`.
 9. **Propose the plan.** Follow `/sase_plan`: validate it and run `sase plan propose`.
    On **Staged**, finish through `/sase_final`. Never wait on, poll, or reread the
    proposal, and never spawn a coder.
