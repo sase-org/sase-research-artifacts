@@ -96,7 +96,7 @@ names output after the input would include those suffixes.
 Installing this plugin also contributes, through the `sase_config` entry point:
 
 - Default model alias `image` (infographic agent) in the `researchers` bucket. The
-  pool round-robins at equal weight across Codex (`codex/gpt-6.1-sol@xhigh`), Grok
+  pool round-robins at equal weight across Codex (`codex/gpt-6.3-astra@xhigh`), Grok
   (`grok/grok-4.6@xhigh`), and Antigravity Gemini (`agy/gemini-4-neon-xhigh`); the
   `agy` member carries no `@effort` suffix because SASE's `agy` adapter rejects explicit
   effort and Antigravity puts effort in the model name. The
@@ -107,7 +107,7 @@ Installing this plugin also contributes, through the `sase_config` entry point:
   defaults to SASE's built-in `@xlarge` alias.
 - Default model alias `audio` (audio-edition narrator script writer) in the
   `researchers` bucket. The pool alternates between Claude (`claude/opus@high`) and
-  Codex (`codex/gpt-6.1-sol@high`), favoring strong prose writers.
+  Codex (`codex/gpt-6.3-astra@high`), favoring strong prose writers.
 - The `research` tribe's display config (icon, color, description).
 
 These are ordinary default-config values and are overridden by project or user config

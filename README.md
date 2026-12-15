@@ -171,7 +171,7 @@ diagnostic rather than running someone else's command on your machine.
   `.cdx`, `.cld`, `.grk`, `.mus`, `.gem`, `.final`, `.image`, `.linker`, `.audio`, and
   `.plan` agent models (`audio_edition`,
   default `brief`, chooses the narration edition),
-  defaulting to `codex/gpt-6.1-sol@xhigh`, `claude/opus@xhigh`, `grok/grok-4.6@xhigh`,
+  defaulting to `codex/gpt-6.3-astra@xhigh`, `claude/opus@xhigh`, `grok/grok-4.6@xhigh`,
   `muse/muse-spark-1.3-contributor@xhigh` (carries SASE's `warn` advisory),
   `agy/gemini-4-neon-xhigh` (no `@effort` suffix; SASE's `agy` adapter rejects explicit effort),
   `@xlarge`, the `image` alias, `@xlarge`, the `audio` alias, and `@xlarge`.

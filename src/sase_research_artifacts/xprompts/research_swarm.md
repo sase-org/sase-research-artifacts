@@ -53,7 +53,7 @@ input:
     description: Request the gemini (Antigravity) researcher.
   - name: codex_model
     type: model
-    default: "codex/gpt-6.1-sol@xhigh"
+    default: "codex/gpt-6.3-astra@xhigh"
     description: Model for `<clan>.cdx`.
   - name: claude_model
     type: model

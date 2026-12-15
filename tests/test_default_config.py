@@ -27,14 +27,14 @@ def test_default_config_loads_expected_model_aliases_and_bucket() -> None:
     assert "research_a" not in custom
     assert "research_b" not in custom
     assert custom["image"]["model"] == (
-        "codex/gpt-6.1-sol@xhigh | grok/grok-4.6@xhigh | agy/gemini-4-neon-xhigh"
+        "codex/gpt-6.3-astra@xhigh | grok/grok-4.6@xhigh | agy/gemini-4-neon-xhigh"
     )
     members = [m.strip() for m in custom["image"]["model"].split("|")]
     assert "agy/gemini-4-neon-xhigh" in members
     assert all("@" not in m for m in members if m.startswith("agy/"))
     assert custom["image"]["bucket"] == "researchers"
     assert custom["image"]["description"]
-    assert custom["audio"]["model"] == "claude/opus@high | codex/gpt-6.1-sol@high"
+    assert custom["audio"]["model"] == "claude/opus@high | codex/gpt-6.3-astra@high"
     assert custom["audio"]["bucket"] == "researchers"
     assert custom["audio"]["description"]
 

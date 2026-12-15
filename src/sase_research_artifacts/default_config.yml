@@ -2,11 +2,11 @@ llm_provider:
   model_aliases:
     custom:
       image:
-        model: "codex/gpt-6.1-sol@xhigh | grok/grok-4.6@xhigh | agy/gemini-4-neon-xhigh"
+        model: "codex/gpt-6.3-astra@xhigh | grok/grok-4.6@xhigh | agy/gemini-4-neon-xhigh"
         description: "Research-swarm infographic and image-generation agent."
         bucket: researchers
       audio:
-        model: "claude/opus@high | codex/gpt-6.1-sol@high"
+        model: "claude/opus@high | codex/gpt-6.3-astra@high"
         description: "Research-swarm audio-edition narrator script writer."
         bucket: researchers
     buckets:

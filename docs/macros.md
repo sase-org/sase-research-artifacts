@@ -282,7 +282,7 @@ recommendation, then hands off to `#research` to write it up.
 | `grok`                  | bool | `false`                                 | Request the grok researcher                              |
 | `muse`                  | bool | `false`                                 | Request the muse researcher                              |
 | `gemini`                | bool | `false`                                 | Request the gemini (Antigravity) researcher              |
-| `codex_model`           | model | `codex/gpt-6.1-sol@xhigh`               | Model for `<clan>.cdx`                                   |
+| `codex_model`           | model | `codex/gpt-6.3-astra@xhigh`             | Model for `<clan>.cdx`                                   |
 | `claude_model`          | model | `claude/opus@xhigh`                     | Model for `<clan>.cld`                                   |
 | `grok_model`            | model | `grok/grok-4.6@xhigh`                   | Model for `<clan>.grk`                                   |
 | `muse_model`            | model | `muse/muse-spark-1.3-contributor@xhigh` | Model for `<clan>.mus` (carries SASE's `warn` advisory)  |
@@ -363,7 +363,7 @@ no effort suffix and effort is chosen via the model slug (`-xhigh`/`-high`/`-med
 The Neon default needs Google AI Pro, Google AI Ultra, or Gemini Enterprise; `agy`
 fails the `.gem` run on other accounts. Override `gemini_model` there when needed.
 
-1. **`<clan>.cdx`** -- the codex researcher (`codex/gpt-6.1-sol@xhigh`), writing a
+1. **`<clan>.cdx`** -- the codex researcher (`codex/gpt-6.3-astra@xhigh`), writing a
    self-named descriptive report via `#research(suffix=cdx)`; when supplied, also waits
    on the `wait` argument's agent(s). Rendered only when `codex` is true
    and the provider is not hard-disabled.
