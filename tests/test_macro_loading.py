@@ -714,7 +714,7 @@ def test_research_swarm_declares_typed_input() -> None:
     assert xp.inputs[8].default is False
     assert xp.inputs[9].default == "codex/gpt-6.3-astra@xhigh"
     assert xp.inputs[10].default == "claude/opus@xhigh"
-    assert xp.inputs[11].default == "grok/grok-4.6@xhigh"
+    assert xp.inputs[11].default == "grok/grok-4.7@xhigh"
     assert xp.inputs[12].default == "muse/muse-spark-1.3-contributor@xhigh"
     assert xp.inputs[13].default == "agy/gemini-4-neon-xhigh"
     assert xp.inputs[14].default == "@xlarge"
@@ -966,7 +966,7 @@ def test_research_swarm_dependency_graph_preserved() -> None:
     assert "%clan(" not in cld
 
     assert "%id(grk, clan=research.{@1})" in grk
-    assert "%m:grok/grok-4.6@xhigh" in grk
+    assert "%m:grok/grok-4.7@xhigh" in grk
     assert "some topic #research(suffix=grk)" in grk
     assert "%clan(" not in grk
 
@@ -1212,7 +1212,7 @@ def test_research_swarm_grok_and_muse_opt_in_add_segments() -> None:
     assert len(grok_segments) == 4
     cdx, cld, grk, final = grok_segments
     assert "%id(grk, clan=research.{@1})" in grk
-    assert "%m:grok/grok-4.6@xhigh" in grk
+    assert "%m:grok/grok-4.7@xhigh" in grk
     assert "some topic #research(suffix=grk)" in grk
     assert "%wait:research.{@1}.grk" in final
     _assert_each_segment_has_one_queue(grok_segments)
@@ -1256,6 +1256,41 @@ def test_research_swarm_hard_disabled_agy_drops_gemini_segment() -> None:
     assert all("%id(gem," not in segment for segment in segments)
     final = segments[-1]
     assert "%wait:research.{@1}.gem" not in final
+
+
+def test_research_swarm_explicit_grok_true_adds_opt_in_researcher() -> None:
+    segments = _swarm_segments({"grok": "true"})
+    assert len(segments) == 4
+    cdx, cld, grk, final = segments
+    assert "%id(grk, clan=research.{@1})" in grk
+    assert "%m:grok/grok-4.7@xhigh" in grk
+    assert "some topic #research(suffix=grk)" in grk
+    assert "%wait:research.{@1}.grk" in final
+    assert "%m:@xlarge" in final
+
+
+def test_research_swarm_hard_disabled_grok_drops_opt_in_segment() -> None:
+    disable_provider("grok", 900.0, source="test", mode="hard")
+    segments = _swarm_segments({"grok": "true"})
+    assert len(segments) == 3
+    assert all("%id(grk," not in segment for segment in segments)
+    final = segments[-1]
+    assert "%wait:research.{@1}.grk" not in final
+
+
+def test_research_swarm_xxl_lead_reaches_only_final_with_expanded_roles() -> None:
+    segments = _swarm_segments({"lead_model": "@xxl"}, image=True, plan=True)
+    assert len(segments) == 6
+    *researchers, final, image, linker, planner = segments
+    assert "%id:research.{@1}.final" in final
+    assert "%m:@xxl" in final
+    assert all("%m:@xxl" not in segment for segment in researchers)
+    assert "%m:@image" in image
+    assert "%m:@xxl" not in image
+    assert "%m:@xlarge" in linker
+    assert "%m:@xxl" not in linker
+    assert "%m:@xlarge" in planner
+    assert "%m:@xxl" not in planner
 
 
 def test_research_swarm_codex_false_drops_cdx() -> None:

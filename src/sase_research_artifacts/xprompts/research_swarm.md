@@ -61,7 +61,7 @@ input:
     description: Model for `<clan>.cld`.
   - name: grok_model
     type: model
-    default: "grok/grok-4.6@xhigh"
+    default: "grok/grok-4.7@xhigh"
     description: Model for `<clan>.grk`.
   - name: muse_model
     type: model
@@ -77,7 +77,7 @@ input:
       explicit `@effort` suffixes; choose effort through the model slug
       (`-xhigh`/`-high`/`-medium`/`-low`). The Neon default needs Google AI Pro
       (paid or eligible trial), Ultra, or Enterprise; on other accounts pass
-      `gemini_model=agy/gemini-3.8-flash-high`.
+      `gemini_model=agy/gemini-4-hydrogen-xhigh`.
   - name: lead_model
     type: model
     default: "@xlarge"

@@ -171,7 +171,7 @@ diagnostic rather than running someone else's command on your machine.
   `.cdx`, `.cld`, `.grk`, `.mus`, `.gem`, `.final`, `.image`, `.linker`, `.audio`, and
   `.plan` agent models (`audio_edition`,
   default `brief`, chooses the narration edition),
-  defaulting to `codex/gpt-6.3-astra@xhigh`, `claude/opus@xhigh`, `grok/grok-4.6@xhigh`,
+  defaulting to `codex/gpt-6.3-astra@xhigh`, `claude/opus@xhigh`, `grok/grok-4.7@xhigh`,
   `muse/muse-spark-1.3-contributor@xhigh` (carries SASE's `warn` advisory),
   `agy/gemini-4-neon-xhigh` (no `@effort` suffix; SASE's `agy` adapter rejects explicit effort),
   `@xlarge`, the `image` alias, `@xlarge`, the `audio` alias, and `@xlarge`.
@@ -214,13 +214,16 @@ rounds.
 
 ## Defaults
 
-`default_config.yml` ships the `image` and `audio` model aliases, the `researchers` bucket, and the
+`default_config.yml` ships the `xxl`, `image`, and `audio` model aliases, the `researchers` bucket, and the
 `research` tribe display config. By default, `#research_swarm` uses concrete
 per-provider models for the codex, claude, grok, muse, and gemini researchers, this plugin's
 `image` alias for the opt-in image agent (with `image_model` defaulting to the `image`
 alias), this plugin's `audio` alias for the opt-in audio agent (with `audio_model`
 defaulting to the `audio` alias), and SASE's built-in `@xlarge` alias for the
-lead and linker segments, so the swarm works out of the box on a fresh install. Project or user
+lead and linker segments, so the swarm works out of the box on a fresh install. Pass
+`lead_model=@xxl` to consolidate with an equal Claude Fable / Gemini Carbon pool
+(concrete Codex Astra last resort; Carbon needs paid Pro, Ultra, or eligible
+Enterprise access). Project or user
 config still overrides aliases by normal layer precedence, and callers can override
 each researcher role model per invocation.
 

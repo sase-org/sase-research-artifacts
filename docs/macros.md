@@ -284,10 +284,10 @@ recommendation, then hands off to `#research` to write it up.
 | `gemini`                | bool | `false`                                 | Request the gemini (Antigravity) researcher              |
 | `codex_model`           | model | `codex/gpt-6.3-astra@xhigh`             | Model for `<clan>.cdx`                                   |
 | `claude_model`          | model | `claude/opus@xhigh`                     | Model for `<clan>.cld`                                   |
-| `grok_model`            | model | `grok/grok-4.6@xhigh`                   | Model for `<clan>.grk`                                   |
+| `grok_model`            | model | `grok/grok-4.7@xhigh`                   | Model for `<clan>.grk`                                   |
 | `muse_model`            | model | `muse/muse-spark-1.3-contributor@xhigh` | Model for `<clan>.mus` (carries SASE's `warn` advisory)  |
 | `gemini_model`          | model | `agy/gemini-4-neon-xhigh`               | Model for `<clan>.gem`; no `@effort` suffix              |
-| `lead_model`            | model | `@xlarge`                               | Model for `<clan>.final`                                 |
+| `lead_model`            | model | `@xlarge`                               | Model for `<clan>.final` (`@xxl` opts into Fable/Carbon) |
 | `image`                 | bool | `false`                                 | Opt into `<clan>.image` (implies the linker; also diagrams unless `diagrams=false`) |
 | `image_model`           | model | `@image`                                | Model for `<clan>.image`                                 |
 | `diagrams`              | bool | `null`                                  | Follows `image` when null; `diagrams=true` implies the image segment and the linker |
@@ -361,7 +361,8 @@ The `muse-spark-1.3-contributor` default carries SASE's `warn` model advisory
 adapter rejects explicit `@effort` suffixes, so the `gemini_model` default carries
 no effort suffix and effort is chosen via the model slug (`-xhigh`/`-high`/`-medium`/`-low`).
 The Neon default needs Google AI Pro, Google AI Ultra, or Gemini Enterprise; `agy`
-fails the `.gem` run on other accounts. Override `gemini_model` there when needed.
+fails the `.gem` run on other accounts. Override `gemini_model` there when needed,
+for example `gemini_model=agy/gemini-4-hydrogen-xhigh`.
 
 1. **`<clan>.cdx`** -- the codex researcher (`codex/gpt-6.3-astra@xhigh`), writing a
    self-named descriptive report via `#research(suffix=cdx)`; when supplied, also waits
@@ -370,7 +371,7 @@ fails the `.gem` run on other accounts. Override `gemini_model` there when neede
 2. **`<clan>.cld`** -- the claude researcher (`claude/opus@xhigh`), run independently
    in parallel, writing a self-named descriptive report via `#research(suffix=cld)`;
    when supplied, also waits on the `wait` argument's agent(s). Gated the same way.
-3. **`<clan>.grk`** -- the grok researcher (`grok/grok-4.6@xhigh`), opt-in via
+3. **`<clan>.grk`** -- the grok researcher (`grok/grok-4.7@xhigh`), opt-in via
    `grok=true`, writing via `#research(suffix=grk)`.
 4. **`<clan>.mus`** -- the muse researcher
    (`muse/muse-spark-1.3-contributor@xhigh`), opt-in via `muse=true`, writing via
@@ -379,9 +380,11 @@ fails the `.gem` run on other accounts. Override `gemini_model` there when neede
    (`agy/gemini-4-neon-xhigh`), opt-in via `gemini=true`, writing via
    `#research(suffix=gem)`. The Neon default needs Google AI Pro, Google AI Ultra,
    or Gemini Enterprise; `agy` fails the run on other accounts. Override
-   `gemini_model` there when needed. SASE's `agy` adapter rejects explicit `@effort`
+   `gemini_model` there when needed (for example
+   `gemini_model=agy/gemini-4-hydrogen-xhigh`). SASE's `agy` adapter rejects explicit `@effort`
    suffixes, so effort is chosen through the model slug (`-xhigh`/`-high`/`-medium`/`-low`).
-6. **`<clan>.final`** -- the lead researcher (`@xlarge`), waiting on every surviving
+6. **`<clan>.final`** -- the lead researcher (`@xlarge`, or `@xxl` to consolidate
+   with Claude Fable or Gemini Carbon), waiting on every surviving
    researcher (no waits when none ran, running solo instead), who reads the registered
    reports, does further research, and writes a consolidated report merging every
    perspective. Individual researcher reports move to `<name>__<short>.md` under
@@ -557,5 +560,7 @@ never by list order, then reads each report through its canonical research refer
 By default this depends on the `image` and `audio` model aliases and the `researchers`
 bucket from
 this plugin's default config, plus SASE's built-in `@xlarge` alias for the lead and
-linker segments. Provider gating needs a host sase that ships the mode-aware `provider_enabled("hard")` /
+linker segments. Pass `lead_model=@xxl` to consolidate with this plugin's `xxl`
+alias instead: an equal Fable/Carbon pool with a concrete Codex Astra last resort.
+Provider gating needs a host sase that ships the mode-aware `provider_enabled("hard")` /
 `provider_disabled` prompt filters.
