@@ -53,10 +53,10 @@ def _research_macros() -> dict:
     return {name: xp for name, xp in macros.items() if name.startswith("research")}
 
 
-def _swarm_body(named_args: dict[str, str]) -> str:
+def _swarm_body(named_args: dict[str, str], prompt: str = "some topic") -> str:
     xp = _research_macros()["research_swarm"]
     return expand_single_macro(
-        xp, ["some topic"], named_args, preserve_segment_separators=True
+        xp, [prompt], named_args, preserve_segment_separators=True
     )
 
 
@@ -68,6 +68,7 @@ def _swarm_segments(
     audio: bool = False,
     plan: bool = False,
     diagrams: bool | None = None,
+    prompt: str = "some topic",
 ) -> list[str]:
     args = dict(named_args)
     if image:
@@ -82,7 +83,7 @@ def _swarm_segments(
         args["diagrams"] = "true"
     elif diagrams is False:
         args["diagrams"] = "false"
-    return split_segments_protecting_fences(_swarm_body(args))
+    return split_segments_protecting_fences(_swarm_body(args, prompt=prompt))
 
 
 # The lead's runtime `wait.artifacts` loop is deliberately raw-protected so it
@@ -801,13 +802,9 @@ def test_research_swarm_plan_true_adds_independent_planner() -> None:
 def test_research_swarm_plan_nudges_only_the_lead() -> None:
     planned = _swarm_segments({}, plan=True)
     nudge = "state your verdict (build, don't build, or not yet) plainly"
-    lead = next(
-        segment for segment in planned if "%id:research.{@1}.final" in segment
-    )
+    lead = next(segment for segment in planned if "%id:research.{@1}.final" in segment)
     researchers = [
-        segment
-        for segment in planned
-        if "%id(cdx," in segment or "%id(cld," in segment
+        segment for segment in planned if "%id(cdx," in segment or "%id(cld," in segment
     ]
     assert nudge in lead
     assert "give every\nopen question a recommended default" in lead
@@ -1420,9 +1417,9 @@ def test_research_swarm_clan_resolves_from_lead_declaration() -> None:
     assert lead.identity == f"{clan}.final"
     assert lead.clan_tribe == "research"
     assert lead.clan_summary is not None
-    assert "RESEARCH SWARM" in lead.clan_summary
-    assert "some topic" not in lead.clan_summary
-    assert "RESEARCH PROMPT:" not in lead.clan_summary
+    assert "RESEARCH PROMPT:" in lead.clan_summary
+    assert "some topic" in lead.clan_summary
+    assert "RESEARCH SWARM" not in lead.clan_summary
 
 
 def test_research_prompt_suffix_branch_renders_without_artifacts() -> None:
@@ -2710,6 +2707,35 @@ def _unit_owner(payload: AgentUnitWire) -> str:
     return identity
 
 
+def test_research_swarm_summary_neutralizes_text_block_closers() -> None:
+    dangerous = "first line\nweird ]]) text\nalso ]], more\nand [[note]] end"
+    ordinary_lead = next(
+        payload
+        for payload in _plan_agent_payloads(_swarm_segments({}))
+        if payload.clan_declared
+    )
+    lead = next(
+        payload
+        for payload in _plan_agent_payloads(_swarm_segments({}, prompt=dangerous))
+        if payload.clan_declared
+    )
+    assert lead.clan == ordinary_lead.clan
+    assert lead.identity == ordinary_lead.identity
+    assert lead.model == ordinary_lead.model
+    assert lead.clan_summary is not None
+    assert lead.clan_summary.startswith("[bold]RESEARCH PROMPT:[/bold] ")
+    summary_body = lead.clan_summary.removeprefix("[bold]RESEARCH PROMPT:[/bold] ")
+    assert summary_body.splitlines() == [
+        "first line",
+        "weird ] ]) text",
+        "also ] ], more",
+        "and [ [note] ] end",
+    ]
+    assert "]])" not in lead.clan_summary
+    assert "]]," not in lead.clan_summary
+    assert "[[note]]" not in lead.clan_summary
+
+
 def test_research_swarm_omitted_bead_id_keeps_placeholder_clan() -> None:
     segments = _swarm_segments({})
     assert len(segments) == 3
@@ -2719,9 +2745,9 @@ def test_research_swarm_omitted_bead_id_keeps_placeholder_clan() -> None:
     assert "%id:research.{@1}.final" in final
     assert "bead=" not in final
     assert "%clan(research.{@1}" in final
-    assert "RESEARCH SWARM" in final
-    assert "RESEARCH PROMPT:" not in final.split("%clan", 1)[1].split("\n", 1)[0]
-    assert "some topic" not in final.split("%clan", 1)[1].split("\n", 1)[0]
+    assert "RESEARCH PROMPT:" in final.split("%clan", 1)[1].split("\n", 1)[0]
+    assert "some topic" in final.split("%clan", 1)[1].split("\n", 1)[0]
+    assert "RESEARCH SWARM" not in final
     assert "sase artifact create" not in final
     assert "Bead delivery" not in final
     assert "sase bead return" not in final
@@ -2737,7 +2763,8 @@ def test_research_swarm_dotted_bead_id_owns_members_and_lead() -> None:
     assert "%id(!cld, clan=research.dev-7_2)" in cld
     assert f"%id(!{clan}.final, bead=dev-7.2)" in final
     assert "%clan(research.dev-7_2" in final
-    assert "RESEARCH TASK dev-7.2:" in final
+    assert "RESEARCH TASK dev-7.2" in final
+    assert "RESEARCH TASK dev-7.2:" not in final
     assert "{@1}" not in "\n".join(segments)
     assert "%wait:research.dev-7_2.cdx" in final
     assert "%wait:research.dev-7_2.cld" in final
@@ -2759,6 +2786,8 @@ def test_research_swarm_dotted_bead_id_owns_members_and_lead() -> None:
         f"{clan}.final",
     ]
     assert payloads[-1].bead_id == "dev-7.2"
+    assert payloads[-1].clan_summary == "[bold]RESEARCH TASK dev-7.2[/bold]"
+    assert "some topic" not in (payloads[-1].clan_summary or "")
     assert all(payload.identity_force_reuse for payload in payloads)
     assert sum(payload.clan_declared for payload in payloads) == 1
 
@@ -2903,8 +2932,12 @@ def test_research_swarm_unbound_launch_passes_unconfirmed_name_preflight() -> No
         audio=True,
         plan=True,
     )
-    assert all("%id(!" not in segment and "%id:!" not in segment for segment in segments)
-    assert all(not payload.identity_force_reuse for payload in _plan_agent_payloads(segments))
+    assert all(
+        "%id(!" not in segment and "%id:!" not in segment for segment in segments
+    )
+    assert all(
+        not payload.identity_force_reuse for payload in _plan_agent_payloads(segments)
+    )
     resolved = [segment.replace("{@1}", "7d") for segment in segments]
     preflight_launch_name_requests(resolved)
 
@@ -2924,6 +2957,8 @@ def test_research_swarm_bound_launch_keeps_all_forced_owners() -> None:
         plan=True,
     )
     payloads = _plan_agent_payloads(segments)
-    assert set(force_reuse_owner_names(segments)) == {_unit_owner(payload) for payload in payloads}
+    assert set(force_reuse_owner_names(segments)) == {
+        _unit_owner(payload) for payload in payloads
+    }
     with pytest.raises(AgentNameReuseConfirmationRequiredError):
         preflight_launch_name_requests(segments)

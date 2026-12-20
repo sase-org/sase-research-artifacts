@@ -241,9 +241,9 @@ findings after you have all finished.
 {% endfor %}
 
 {%- if bead_id -%}
-%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH TASK {{ bead_id }}:[/bold]]]) %id(!{{ clan }}.final, bead={{ bead_id }}) %m:{{ lead_model }}
+%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH TASK {{ bead_id }}[/bold]]]) %id(!{{ clan }}.final, bead={{ bead_id }}) %m:{{ lead_model }}
 {%- else -%}
-%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH SWARM[/bold]]]) %id:{{ clan }}.final %m:{{ lead_model }}
+%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH PROMPT:[/bold] {{ prompt | replace("[[", "[ [") | replace("]]", "] ]") }}]]) %id:{{ clan }}.final %m:{{ lead_model }}
 {%- endif %}
 {% for r in researchers %}%wait:{{ clan }}.{{ r.short }} {% endfor %}#_queue
 
