@@ -299,7 +299,7 @@ recommendation, then hands off to `#research` to write it up.
 | `audio_edition`         | `sase-research-artifacts@audio_edition` | `brief` | Narration edition for `<clan>.audio` (`brief` or `full`) |
 | `plan`                  | bool | `false`                                  | Opt into `<clan>.plan`, which proposes a plan for review and never implies the linker |
 | `plan_model`            | model | `@xlarge`                               | Model for `<clan>.plan`; supplying it alone does not launch the planner |
-| `bead_id`               | word | `null`                                  | Optional bound bead. When omitted, the clan stays `research.{@1}`. When supplied, the clan is `research.<id>` with `.` replaced by `_`, peers use `%id(!<member>, clan=<clan>)`, and the lead uses `%id(!<clan>.final, bead=<id>)` |
+| `bead_id`               | word | `null`                                  | Optional bound bead. When omitted, the clan stays `research.{@1}` and members use ordinary `%id` names with no forced reuse. When supplied, the clan is `research.<id>` with `.` replaced by `_`, peers use `%id(!<member>, clan=<clan>)`, and the lead uses `%id(!<clan>.final, bead=<id>)` |
 
 Quote `wait` when passing several comma-separated agents (`wait="a,b"`); an unquoted
 comma is parsed as a separate macro argument. `bead_id` is last so positional calls
@@ -525,7 +525,7 @@ without producing a PNG, the linker publishes without it and says so.
 
 The audio agent's `sase var set audio` is keyed in the linker's `agents`
 namespace by the producer's stable name: a clan member such as
-`%id(!audio, clan=research.{@1})` is `research.<n>.audio` (the concrete dotted
+`%id(audio, clan=research.{@1})` is `research.<n>.audio` (the concrete dotted
 name), while a keyed template such as `%id:build-@` is the template base
 (`build`, not `build-0`). The linker therefore iterates every `agents` entry
 that carries an `audio` variable rather than hard-coding a key. A

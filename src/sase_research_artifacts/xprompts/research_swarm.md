@@ -199,6 +199,7 @@ macros:
 {%- set run_visual = image or run_diagrams -%}
 {%- set run_linker = linker or run_visual or audio -%}
 {%- set clan = ("research." ~ (bead_id | replace(".", "_"))) if bead_id else "research.{@1}" -%}
+{%- set reuse = "!" if bead_id else "" -%}
 {%- set lead_report = "<name>__final.md" if run_linker else "<name>.md" -%}
 {%- set drafts = [] -%}
 {%- for r in researchers %}{% set _ = drafts.append("<name>__" ~ r.short ~ ".md") %}{% endfor -%}
@@ -215,7 +216,7 @@ macros:
 {%- endmacro -%}
 {%- for r in researchers %}
 {%- set peers = researchers | rejectattr("short", "equalto", r.short) | list %}
-%id(!{{ r.short }}, clan={{ clan }})
+%id({{ reuse }}{{ r.short }}, clan={{ clan }})
 %m:{{ r.model }} {% if wait %}%wait:{{ wait }} {% endif %}#_queue
 
 You are researcher {{ r.short }} in a {{ researchers | length }}-researcher swarm.
@@ -242,7 +243,7 @@ findings after you have all finished.
 {%- if bead_id -%}
 %clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH TASK {{ bead_id }}:[/bold]]]) %id(!{{ clan }}.final, bead={{ bead_id }}) %m:{{ lead_model }}
 {%- else -%}
-%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH SWARM[/bold]]]) %id(!{{ clan }}.final) %m:{{ lead_model }}
+%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH SWARM[/bold]]]) %id:{{ clan }}.final %m:{{ lead_model }}
 {%- endif %}
 {% for r in researchers %}%wait:{{ clan }}.{{ r.short }} {% endfor %}#_queue
 
@@ -376,7 +377,7 @@ bead:
 {%- endif %}
 ---
 
-%if(should_run={{ run_visual }}) %id(!image, clan={{ clan }}) %m:{{ image_model }}
+%if(should_run={{ run_visual }}) %id({{ reuse }}image, clan={{ clan }}) %m:{{ image_model }}
 %wait:{{ clan }}.final #_queue #fork:{{ clan }}.final{% if image %} #research/image{% endif %}
 {%- if run_diagrams %}
 
@@ -388,7 +389,7 @@ The lead researcher's registered report:
 {%- endif %}
 ---
 
-%if(should_run={{ run_linker }}) %id(!linker, clan={{ clan }}) %m:{{ linker_model }}
+%if(should_run={{ run_linker }}) %id({{ reuse }}linker, clan={{ clan }}) %m:{{ linker_model }}
 %wait:{{ clan }}.final {% if run_visual %}%wait:{{ clan }}.image {% endif %}{% if audio %}%wait:{{ clan }}.audio {% endif %}#_queue
 
 You are the linker agent for a research swarm. The lead researcher,
@@ -714,12 +715,12 @@ printed `file:explicit:<id>` reference):
 {%- endif %}
 ---
 
-%if(should_run={{ audio }}) %id(!audio, clan={{ clan }}) %m:{{ audio_model }}
+%if(should_run={{ audio }}) %id({{ reuse }}audio, clan={{ clan }}) %m:{{ audio_model }}
 %wait:{{ clan }}.final #_queue #fork:{{ clan }}.final #research/audio(edition={{ audio_edition }})
 {%- if plan %}
 ---
 
-%if(should_run={{ plan }}) %id(!plan, clan={{ clan }}) %m:{{ plan_model }}
+%if(should_run={{ plan }}) %id({{ reuse }}plan, clan={{ clan }}) %m:{{ plan_model }}
 %wait:{{ clan }}.final #_plan_queue
 
 You are the planning agent for a research swarm. The request below was the swarm's
