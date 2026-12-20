@@ -95,14 +95,14 @@ names output after the input would include those suffixes.
 
 Installing this plugin also contributes, through the `sase_config` entry point:
 
-- Default model alias `xxl` (consolidating research lead) in the `researchers`
+- Default model alias `xxlarge` (consolidating research lead) in the `researchers`
   bucket. The pool round-robins at equal weight across Claude
   (`claude/claude-fable-5@xhigh`) and Antigravity Gemini
   (`agy/gemini-4-carbon-high`), with concrete Codex
   (`codex/gpt-6.3-astra@xhigh`) as the last-resort tail when neither primary is
   available. The Carbon member requires paid Google AI Pro, Ultra, or eligible
   Enterprise access; the Fable member requires premium Claude access. Opt a swarm
-  lead into it per invocation with `lead_model=@xxl`.
+  lead into it per invocation with `lead_model=@xxlarge`.
 - Default model alias `image` (infographic agent) in the `researchers` bucket. The
   pool round-robins at equal weight across Codex (`codex/gpt-6.3-astra@xhigh`) and
   Antigravity Gemini (`agy/gemini-4-neon-xhigh`); the
@@ -123,7 +123,7 @@ through normal layer precedence. `#research_swarm` also accepts per-invocation
 `codex_model`, `claude_model`, `grok_model`, `muse_model`, `gemini_model`, `lead_model`,
 `image_model`, `linker_model`, `audio_model`, and `plan_model` overrides
 for the corresponding agent roles, for example
-`#research_swarm(lead_model=@xxl, gemini=true): ...` to consolidate with Fable or
+`#research_swarm(lead_model=@xxlarge, gemini=true): ...` to consolidate with Fable or
 Carbon. The optional linker agent also defaults to `@xlarge`, and the
 optional audio agent defaults to this plugin's `audio` alias. The optional planning
 agent defaults to `@xlarge` and is enabled only by `plan=true`.

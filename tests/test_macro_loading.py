@@ -1297,19 +1297,19 @@ def test_research_swarm_hard_disabled_grok_drops_opt_in_segment() -> None:
     assert "%wait:research.{@1}.grk" not in final
 
 
-def test_research_swarm_xxl_lead_reaches_only_final_with_expanded_roles() -> None:
-    segments = _swarm_segments({"lead_model": "@xxl"}, image=True, plan=True)
+def test_research_swarm_xxlarge_lead_reaches_only_final_with_expanded_roles() -> None:
+    segments = _swarm_segments({"lead_model": "@xxlarge"}, image=True, plan=True)
     assert len(segments) == 6
     *researchers, final, image, linker, planner = segments
     assert "%id(!research.{@1}.final)" in final
-    assert "%m:@xxl" in final
-    assert all("%m:@xxl" not in segment for segment in researchers)
+    assert "%m:@xxlarge" in final
+    assert all("%m:@xxlarge" not in segment for segment in researchers)
     assert "%m:@image" in image
-    assert "%m:@xxl" not in image
+    assert "%m:@xxlarge" not in image
     assert "%m:@xlarge" in linker
-    assert "%m:@xxl" not in linker
+    assert "%m:@xxlarge" not in linker
     assert "%m:@xlarge" in planner
-    assert "%m:@xxl" not in planner
+    assert "%m:@xxlarge" not in planner
 
 
 def test_research_swarm_codex_false_drops_cdx() -> None:

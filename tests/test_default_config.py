@@ -47,12 +47,12 @@ def test_default_config_loads_expected_model_aliases_and_bucket() -> None:
     assert "research_lead" not in custom
     assert "research_a" not in custom
     assert "research_b" not in custom
-    assert custom["xxl"]["model"] == (
+    assert custom["xxlarge"]["model"] == (
         "(claude/claude-fable-5@xhigh | agy/gemini-4-carbon-high) "
         "|| codex/gpt-6.3-astra@xhigh"
     )
-    assert custom["xxl"]["bucket"] == "researchers"
-    assert custom["xxl"]["description"]
+    assert custom["xxlarge"]["bucket"] == "researchers"
+    assert custom["xxlarge"]["description"]
     assert custom["image"]["model"] == (
         "codex/gpt-6.3-astra@xhigh | agy/gemini-4-neon-xhigh"
     )
@@ -77,11 +77,11 @@ def test_default_config_loads_expected_model_aliases_and_bucket() -> None:
 def test_lead_and_image_aliases_use_unique_roles() -> None:
     """Each packaged alias owns a distinct role: no shared selector text."""
     custom = _custom_aliases()
-    selectors = {name: custom[name]["model"] for name in ("xxl", "image", "audio")}
+    selectors = {name: custom[name]["model"] for name in ("xxlarge", "image", "audio")}
     assert len(set(selectors.values())) == len(selectors)
     lead_members = {
         m.strip()
-        for m in custom["xxl"]["model"].replace("(", "").replace(")", "").split("|")
+        for m in custom["xxlarge"]["model"].replace("(", "").replace(")", "").split("|")
     }
     image_members = {m.strip() for m in custom["image"]["model"].split("|")}
     assert "codex/gpt-6.3-astra@xhigh" in lead_members
@@ -89,8 +89,10 @@ def test_lead_and_image_aliases_use_unique_roles() -> None:
     assert lead_members != image_members
 
 
-def test_xxl_alias_balances_fable_and_carbon_with_astra_fallback() -> None:
-    selector = parse_model_alias_selector(_custom_aliases()["xxl"]["model"])
+def test_xxlarge_alias_balances_fable_and_carbon_with_astra_fallback() -> None:
+    custom = _custom_aliases()
+    assert "xxl" not in custom
+    selector = parse_model_alias_selector(custom["xxlarge"]["model"])
     assert selector is not None
     assert selector.mode == "round_robin"
     assert selector.weights == (1, 1)
@@ -102,26 +104,26 @@ def test_xxl_alias_balances_fable_and_carbon_with_astra_fallback() -> None:
     assert selector.fallback_members == ("codex/gpt-6.3-astra@xhigh",)
 
 
-def test_xxl_pool_rotates_equally_between_eligible_providers() -> None:
-    model = _custom_aliases()["xxl"]["model"]
+def test_xxlarge_pool_rotates_equally_between_eligible_providers() -> None:
+    model = _custom_aliases()["xxlarge"]["model"]
     selector = parse_model_alias_selector(model)
     assert selector is not None
-    first = select_model_alias_pool_member("xxl", selector, (True, True), consume=True)
-    second = select_model_alias_pool_member("xxl", selector, (True, True), consume=True)
+    first = select_model_alias_pool_member("xxlarge", selector, (True, True), consume=True)
+    second = select_model_alias_pool_member("xxlarge", selector, (True, True), consume=True)
     assert {first, second} == {0, 1}
     assert first != second
 
 
-def test_xxl_pool_serves_the_single_eligible_provider() -> None:
-    model = _custom_aliases()["xxl"]["model"]
+def test_xxlarge_pool_serves_the_single_eligible_provider() -> None:
+    model = _custom_aliases()["xxlarge"]["model"]
     selector = parse_model_alias_selector(model)
     assert selector is not None
-    assert select_model_alias_pool_member("xxl", selector, (True, False)) == 0
-    assert select_model_alias_pool_member("xxl", selector, (False, True)) == 1
+    assert select_model_alias_pool_member("xxlarge", selector, (True, False)) == 0
+    assert select_model_alias_pool_member("xxlarge", selector, (False, True)) == 1
 
 
-def test_xxl_fallback_resolves_to_the_concrete_astra_tail() -> None:
-    model = _custom_aliases()["xxl"]["model"]
+def test_xxlarge_fallback_resolves_to_the_concrete_astra_tail() -> None:
+    model = _custom_aliases()["xxlarge"]["model"]
     selector = parse_model_alias_selector(model)
     assert selector is not None
     assert select_model_alias_fallback_member((True,)) == 0

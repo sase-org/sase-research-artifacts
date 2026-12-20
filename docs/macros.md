@@ -287,7 +287,7 @@ recommendation, then hands off to `#research` to write it up.
 | `grok_model`            | model | `grok/grok-4.7@xhigh`                   | Model for `<clan>.grk`                                   |
 | `muse_model`            | model | `muse/muse-spark-1.3-contributor@xhigh` | Model for `<clan>.mus` (carries SASE's `warn` advisory)  |
 | `gemini_model`          | model | `agy/gemini-4-neon-xhigh`               | Model for `<clan>.gem`; no `@effort` suffix              |
-| `lead_model`            | model | `@xlarge`                               | Model for `<clan>.final` (`@xxl` opts into Fable/Carbon) |
+| `lead_model`            | model | `@xlarge`                               | Model for `<clan>.final` (`@xxlarge` opts into Fable/Carbon) |
 | `image`                 | bool | `false`                                 | Opt into `<clan>.image` (implies the linker; also diagrams unless `diagrams=false`) |
 | `image_model`           | model | `@image`                                | Model for `<clan>.image`                                 |
 | `diagrams`              | bool | `null`                                  | Follows `image` when null; `diagrams=true` implies the image segment and the linker |
@@ -389,7 +389,7 @@ for example `gemini_model=agy/gemini-4-hydrogen-xhigh`.
    `gemini_model` there when needed (for example
    `gemini_model=agy/gemini-4-hydrogen-xhigh`). SASE's `agy` adapter rejects explicit `@effort`
    suffixes, so effort is chosen through the model slug (`-xhigh`/`-high`/`-medium`/`-low`).
-6. **`<clan>.final`** -- the lead researcher (`@xlarge`, or `@xxl` to consolidate
+6. **`<clan>.final`** -- the lead researcher (`@xlarge`, or `@xxlarge` to consolidate
    with Claude Fable or Gemini Carbon), waiting on every surviving
    researcher (no waits when none ran, running solo instead), who reads the registered
    reports, does further research, and writes a consolidated report merging every
@@ -566,7 +566,7 @@ never by list order, then reads each report through its canonical research refer
 By default this depends on the `image` and `audio` model aliases and the `researchers`
 bucket from
 this plugin's default config, plus SASE's built-in `@xlarge` alias for the lead and
-linker segments. Pass `lead_model=@xxl` to consolidate with this plugin's `xxl`
+linker segments. Pass `lead_model=@xxlarge` to consolidate with this plugin's `xxlarge`
 alias instead: an equal Fable/Carbon pool with a concrete Codex Astra last resort.
 Provider gating needs a host sase that ships the mode-aware `provider_enabled("hard")` /
 `provider_disabled` prompt filters.

@@ -214,14 +214,14 @@ rounds.
 
 ## Defaults
 
-`default_config.yml` ships the `xxl`, `image`, and `audio` model aliases, the `researchers` bucket, and the
+`default_config.yml` ships the `xxlarge`, `image`, and `audio` model aliases, the `researchers` bucket, and the
 `research` tribe display config. By default, `#research_swarm` uses concrete
 per-provider models for the codex, claude, grok, muse, and gemini researchers, this plugin's
 `image` alias for the opt-in image agent (with `image_model` defaulting to the `image`
 alias), this plugin's `audio` alias for the opt-in audio agent (with `audio_model`
 defaulting to the `audio` alias), and SASE's built-in `@xlarge` alias for the
 lead and linker segments, so the swarm works out of the box on a fresh install. Pass
-`lead_model=@xxl` to consolidate with an equal Claude Fable / Gemini Carbon pool
+`lead_model=@xxlarge` to consolidate with an equal Claude Fable / Gemini Carbon pool
 (concrete Codex Astra last resort; Carbon needs paid Pro, Ultra, or eligible
 Enterprise access). Project or user
 config still overrides aliases by normal layer precedence, and callers can override
