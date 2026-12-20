@@ -113,6 +113,12 @@ def test_wheel_contains_provider_defaults_and_all_eight_macros(
     ):
         assert f"{PACKAGE_NAME}/xprompts/{macro}" in names
 
+    with zipfile.ZipFile(wheel) as archive:
+        swarm = archive.read(f"{PACKAGE_NAME}/xprompts/research_swarm.md").decode()
+    assert "task_dispatch:" in swarm
+    assert "bead_input: bead_id" in swarm
+    assert "  - name: bead_id\n    type: word\n    default: null" in swarm
+
 
 def test_sdist_contains_provider_defaults_and_all_eight_macros(
     built_distributions: Path,

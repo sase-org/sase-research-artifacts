@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 import json
 import re
+import shlex
 import shutil
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -505,7 +506,7 @@ def _rendered_image_segment(*, image: bool, diagrams: bool | None) -> str:
     image_seg = next(
         segment
         for segment in _swarm_segments({}, image=image, diagrams=diagrams)
-        if "%id(image, clan=research.{@1})" in segment
+        if "%id(!image, clan=research.{@1})" in segment
     )
     return process_macro_references_with_catalog(
         image_seg, catalog, raise_on_error=True
@@ -532,7 +533,7 @@ def test_linker_treats_question_and_review_as_audit_notes() -> None:
     on = next(
         segment
         for segment in _swarm_segments({}, diagrams=True)
-        if "%id(linker, clan=research.{@1})" in segment
+        if "%id(!linker, clan=research.{@1})" in segment
     )
     assert "`question` and `review` are the" in on
     assert "never copy them into the report" in on
@@ -540,7 +541,7 @@ def test_linker_treats_question_and_review_as_audit_notes() -> None:
     off = next(
         segment
         for segment in _swarm_segments({}, image=True, diagrams=False)
-        if "%id(linker, clan=research.{@1})" in segment
+        if "%id(!linker, clan=research.{@1})" in segment
     )
     assert "never copy them into the report" not in off
     assert "audit notes" not in off
@@ -699,6 +700,7 @@ def test_research_swarm_declares_typed_input() -> None:
         ("audio_edition", "sase-research-artifacts@audio_edition"),
         ("plan", "bool"),
         ("plan_model", "model"),
+        ("bead_id", "word"),
     ]
     audio_edition = next(arg for arg in xp.inputs if arg.name == "audio_edition")
     assert audio_edition.type.value == "enum"
@@ -729,6 +731,19 @@ def test_research_swarm_declares_typed_input() -> None:
     assert xp.inputs[23].default == "brief"
     assert xp.inputs[24].default is False
     assert xp.inputs[25].default == "@xlarge"
+    assert xp.inputs[26].default is None
+
+
+def test_research_swarm_declares_task_dispatch() -> None:
+    xp = _research_macros()["research_swarm"]
+    dispatch = xp.task_dispatch
+    assert dispatch is not None
+    assert dispatch.prompt_input == "prompt"
+    assert dispatch.bead_input == "bead_id"
+    assert dispatch.delivery_kind == "research"
+    assert dispatch.output_stores == ("research", "agents")
+    assert dispatch.plan_arg == "plan"
+    assert dispatch.linker_args == ("linker", "image", "diagrams", "audio")
 
 
 def test_research_swarm_disabled_plan_preserves_existing_expansions() -> None:
@@ -754,7 +769,7 @@ def test_research_swarm_plan_true_adds_independent_planner() -> None:
     segments = _swarm_segments({}, plan=True)
     assert len(segments) == 4
     planner = segments[-1]
-    assert "%id(plan, clan=research.{@1})" in planner
+    assert "%id(!plan, clan=research.{@1})" in planner
     assert "%m:@xlarge" in planner
     assert planner.count("%wait:") == 1
     assert "%wait:research.{@1}.final" in planner
@@ -786,9 +801,13 @@ def test_research_swarm_plan_true_adds_independent_planner() -> None:
 def test_research_swarm_plan_nudges_only_the_lead() -> None:
     planned = _swarm_segments({}, plan=True)
     nudge = "state your verdict (build, don't build, or not yet) plainly"
-    lead = next(segment for segment in planned if "%id:research.{@1}.final" in segment)
+    lead = next(
+        segment for segment in planned if "%id(!research.{@1}.final)" in segment
+    )
     researchers = [
-        segment for segment in planned if "%id(cdx," in segment or "%id(cld," in segment
+        segment
+        for segment in planned
+        if "%id(!cdx," in segment or "%id(!cld," in segment
     ]
     assert nudge in lead
     assert "give every\nopen question a recommended default" in lead
@@ -840,8 +859,8 @@ def test_research_swarm_plan_ignores_inbound_wait_and_supports_solo_lead() -> No
         plan=True,
     )
     assert len(solo) == 2
-    assert "%id:research.{@1}.final" in solo[0]
-    assert "%id(plan, clan=research.{@1})" in solo[1]
+    assert "%id(!research.{@1}.final)" in solo[0]
+    assert "%id(!plan, clan=research.{@1})" in solo[1]
     assert "%wait:research.{@1}.final" in solo[1]
 
 
@@ -868,15 +887,15 @@ def test_research_swarm_has_nine_top_level_segments() -> None:
         audio=True,
     )
     assert len(segments) == 9
-    assert "%id(cdx, clan=research.{@1})" in segments[0]
-    assert "%id(cld, clan=research.{@1})" in segments[1]
-    assert "%id(grk, clan=research.{@1})" in segments[2]
-    assert "%id(mus, clan=research.{@1})" in segments[3]
-    assert "%id(gem, clan=research.{@1})" in segments[4]
-    assert "%id:research.{@1}.final" in segments[5]
-    assert "%id(image, clan=research.{@1})" in segments[6]
-    assert "%id(linker, clan=research.{@1})" in segments[7]
-    assert "%id(audio, clan=research.{@1})" in segments[8]
+    assert "%id(!cdx, clan=research.{@1})" in segments[0]
+    assert "%id(!cld, clan=research.{@1})" in segments[1]
+    assert "%id(!grk, clan=research.{@1})" in segments[2]
+    assert "%id(!mus, clan=research.{@1})" in segments[3]
+    assert "%id(!gem, clan=research.{@1})" in segments[4]
+    assert "%id(!research.{@1}.final)" in segments[5]
+    assert "%id(!image, clan=research.{@1})" in segments[6]
+    assert "%id(!linker, clan=research.{@1})" in segments[7]
+    assert "%id(!audio, clan=research.{@1})" in segments[8]
 
 
 def test_research_swarm_plan_true_full_fanout_is_ten_segments() -> None:
@@ -887,11 +906,11 @@ def test_research_swarm_plan_true_full_fanout_is_ten_segments() -> None:
         plan=True,
     )
     assert len(segments) == 10
-    assert "%id:research.{@1}.final" in segments[5]
-    assert "%id(image, clan=research.{@1})" in segments[6]
-    assert "%id(linker, clan=research.{@1})" in segments[7]
-    assert "%id(audio, clan=research.{@1})" in segments[8]
-    assert "%id(plan, clan=research.{@1})" in segments[9]
+    assert "%id(!research.{@1}.final)" in segments[5]
+    assert "%id(!image, clan=research.{@1})" in segments[6]
+    assert "%id(!linker, clan=research.{@1})" in segments[7]
+    assert "%id(!audio, clan=research.{@1})" in segments[8]
+    assert "%id(!plan, clan=research.{@1})" in segments[9]
     assert segments[-1] != segments[-2]
     assert "%wait:research.{@1}.final" in segments[-1]
     assert "%wait:research.{@1}.linker" not in segments[-1]
@@ -918,8 +937,8 @@ def test_research_swarm_defaults_to_three_expanded_agents() -> None:
     assert "linker" not in final
     assert "Write the consolidated report to `<name>/<name>.md`:" in final
     assert final.rstrip().endswith("└── <name>.md\n```")
-    assert "%id(cdx, clan=research.{@1})" in cdx
-    assert "%id(cld, clan=research.{@1})" in cld
+    assert "%id(!cdx, clan=research.{@1})" in cdx
+    assert "%id(!cld, clan=research.{@1})" in cld
     assert "%clan(research.{@1}" in final
     assert "some topic #research(suffix=cdx)" in cdx
     assert "some topic #research(suffix=cld)" in cld
@@ -929,7 +948,7 @@ def test_research_swarm_can_opt_into_image_agent() -> None:
     segments = _swarm_segments({}, image=True)
     assert len(segments) == 5
     *_, final, image, linker = segments
-    assert "%id(image, clan=research.{@1})" in image
+    assert "%id(!image, clan=research.{@1})" in image
     assert "%wait:research.{@1}.final" in image
     assert "#fork:research.{@1}.final" in image
     assert "#research/image" in image
@@ -940,7 +959,7 @@ def test_research_swarm_can_opt_into_image_agent() -> None:
     assert "%m:@image" in image
     assert "%model:@image" not in image
     assert "%if(" not in image
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%wait:research.{@1}.final" in linker
     assert "%wait:research.{@1}.image" in linker
     assert "<name>_infographic.png" in linker
@@ -955,39 +974,39 @@ def test_research_swarm_dependency_graph_preserved() -> None:
         audio=True,
     )
 
-    assert "%id(cdx, clan=research.{@1})" in cdx
+    assert "%id(!cdx, clan=research.{@1})" in cdx
     assert "%m:codex/gpt-6.3-astra@xhigh" in cdx
     assert "some topic #research(suffix=cdx)" in cdx
     assert "%clan(" not in cdx
 
-    assert "%id(cld, clan=research.{@1})" in cld
+    assert "%id(!cld, clan=research.{@1})" in cld
     assert "%m:claude/opus@xhigh" in cld
     assert "some topic #research(suffix=cld)" in cld
     assert "%clan(" not in cld
 
-    assert "%id(grk, clan=research.{@1})" in grk
+    assert "%id(!grk, clan=research.{@1})" in grk
     assert "%m:grok/grok-4.7@xhigh" in grk
     assert "some topic #research(suffix=grk)" in grk
     assert "%clan(" not in grk
 
-    assert "%id(mus, clan=research.{@1})" in mus
+    assert "%id(!mus, clan=research.{@1})" in mus
     assert "%m:muse/muse-spark-1.3-contributor@xhigh" in mus
     assert "some topic #research(suffix=mus)" in mus
     assert "%clan(" not in mus
 
-    assert "%id(gem, clan=research.{@1})" in gem
+    assert "%id(!gem, clan=research.{@1})" in gem
     assert "%m:agy/gemini-4-neon-xhigh" in gem
     assert "some topic #research(suffix=gem)" in gem
     assert "%clan(" not in gem
 
     assert "%clan(research.{@1}" in final
-    assert "%id:research.{@1}.final" in final
+    assert "%id(!research.{@1}.final)" in final
     assert "%m:@xlarge" in final
     assert "research_lead" not in final
     for short in ("cdx", "cld", "grk", "mus", "gem"):
         assert f"%wait:research.{{@1}}.{short}" in final
 
-    assert "%id(image, clan=research.{@1})" in image
+    assert "%id(!image, clan=research.{@1})" in image
     assert "%wait:research.{@1}.final" in image
     assert "#fork:research.{@1}.final" in image
     assert "#research/image" in image
@@ -995,7 +1014,7 @@ def test_research_swarm_dependency_graph_preserved() -> None:
     assert "%model:@image" not in image
     assert "%model:codex/gpt-6.3-astra" not in image
 
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%m:@xlarge" in linker
     assert "%wait:research.{@1}.final" in linker
     assert "%wait:research.{@1}.image" in linker
@@ -1003,7 +1022,7 @@ def test_research_swarm_dependency_graph_preserved() -> None:
     assert "#fork:" not in linker
     assert "%clan(" not in linker
 
-    assert "%id(audio, clan=research.{@1})" in audio
+    assert "%id(!audio, clan=research.{@1})" in audio
     assert "%wait:research.{@1}.final" in audio
     assert "%wait:research.{@1}.image" not in audio
     assert "%wait:research.{@1}.linker" not in audio
@@ -1070,12 +1089,12 @@ def test_research_swarm_wait_argument_gates_researchers_only() -> None:
     cdx, cld, final = _swarm_segments({"wait": "research.0f.final"})
 
     assert "%clan(research.{@1}" in final
-    assert "%id:research.{@1}.final" in final
+    assert "%id(!research.{@1}.final)" in final
     assert "%m:codex/gpt-6.3-astra@xhigh" in cdx
     assert "%wait:research.0f.final" in cdx
     assert "some topic #research(suffix=cdx)" in cdx
 
-    assert "%id(cld, clan=research.{@1})" in cld
+    assert "%id(!cld, clan=research.{@1})" in cld
     assert "%m:claude/opus@xhigh" in cld
     assert "%wait:research.0f.final" in cld
     assert "some topic #research(suffix=cld)" in cld
@@ -1171,10 +1190,10 @@ def test_research_swarm_researchers_carry_distinct_suffixes() -> None:
 
     first_marker = "{@research.swarm.260820.161407.0.1!}"
     second_marker = "{@research.swarm.260820.161407.1.1!}"
-    assert f"%id(cdx, clan=research.{first_marker})" in first_cdx
-    assert f"%id(cld, clan=research.{first_marker})" in first_cld
-    assert f"%id(cdx, clan=research.{second_marker})" in second_cdx
-    assert f"%id(cld, clan=research.{second_marker})" in second_cld
+    assert f"%id(!cdx, clan=research.{first_marker})" in first_cdx
+    assert f"%id(!cld, clan=research.{first_marker})" in first_cld
+    assert f"%id(!cdx, clan=research.{second_marker})" in second_cdx
+    assert f"%id(!cld, clan=research.{second_marker})" in second_cld
 
     cdx_segments = (first_cdx, second_cdx)
     cld_segments = (first_cld, second_cld)
@@ -1197,21 +1216,21 @@ def test_research_swarm_planners_carry_distinct_clans() -> None:
                     "#!research_swarm(plan=true): some topic",
                 ]
             )
-            if "%id(plan," in record.prompt
+            if "%id(!plan," in record.prompt
         ]
 
     assert len(planners) == 2
     first_marker = "{@research.swarm.260820.161407.0.1!}"
     second_marker = "{@research.swarm.260820.161407.1.1!}"
-    assert f"%id(plan, clan=research.{first_marker})" in planners[0]
-    assert f"%id(plan, clan=research.{second_marker})" in planners[1]
+    assert f"%id(!plan, clan=research.{first_marker})" in planners[0]
+    assert f"%id(!plan, clan=research.{second_marker})" in planners[1]
 
 
 def test_research_swarm_grok_and_muse_opt_in_add_segments() -> None:
     grok_segments = _swarm_segments({"grok": "true"})
     assert len(grok_segments) == 4
     cdx, cld, grk, final = grok_segments
-    assert "%id(grk, clan=research.{@1})" in grk
+    assert "%id(!grk, clan=research.{@1})" in grk
     assert "%m:grok/grok-4.7@xhigh" in grk
     assert "some topic #research(suffix=grk)" in grk
     assert "%wait:research.{@1}.grk" in final
@@ -1219,8 +1238,8 @@ def test_research_swarm_grok_and_muse_opt_in_add_segments() -> None:
 
     muse_segments = _swarm_segments({"muse": "true"})
     assert len(muse_segments) == 4
-    assert any("%id(mus, clan=research.{@1})" in s for s in muse_segments)
-    mus = next(s for s in muse_segments if "%id(mus," in s)
+    assert any("%id(!mus, clan=research.{@1})" in s for s in muse_segments)
+    mus = next(s for s in muse_segments if "%id(!mus," in s)
     assert "%m:muse/muse-spark-1.3-contributor@xhigh" in mus
     assert "some topic #research(suffix=mus)" in mus
     final = muse_segments[-1]
@@ -1235,7 +1254,7 @@ def test_research_swarm_gemini_opt_in_adds_segment() -> None:
     segments = _swarm_segments({"gemini": "true"})
     assert len(segments) == 4
     cdx, cld, gem, final = segments
-    assert "%id(gem, clan=research.{@1})" in gem
+    assert "%id(!gem, clan=research.{@1})" in gem
     assert "%m:agy/gemini-4-neon-xhigh" in gem
     assert "agy/gemini-4-neon-xhigh@" not in gem
     assert "some topic #research(suffix=gem)" in gem
@@ -1262,7 +1281,7 @@ def test_research_swarm_explicit_grok_true_adds_opt_in_researcher() -> None:
     segments = _swarm_segments({"grok": "true"})
     assert len(segments) == 4
     cdx, cld, grk, final = segments
-    assert "%id(grk, clan=research.{@1})" in grk
+    assert "%id(!grk, clan=research.{@1})" in grk
     assert "%m:grok/grok-4.7@xhigh" in grk
     assert "some topic #research(suffix=grk)" in grk
     assert "%wait:research.{@1}.grk" in final
@@ -1282,7 +1301,7 @@ def test_research_swarm_xxl_lead_reaches_only_final_with_expanded_roles() -> Non
     segments = _swarm_segments({"lead_model": "@xxl"}, image=True, plan=True)
     assert len(segments) == 6
     *researchers, final, image, linker, planner = segments
-    assert "%id:research.{@1}.final" in final
+    assert "%id(!research.{@1}.final)" in final
     assert "%m:@xxl" in final
     assert all("%m:@xxl" not in segment for segment in researchers)
     assert "%m:@image" in image
@@ -1296,7 +1315,7 @@ def test_research_swarm_xxl_lead_reaches_only_final_with_expanded_roles() -> Non
 def test_research_swarm_codex_false_drops_cdx() -> None:
     cld, final = _swarm_segments({"codex": "false"})
     assert "%id(cdx," not in cld + final
-    assert "%id(cld, clan=research.{@1})" in cld
+    assert "%id(!cld, clan=research.{@1})" in cld
     assert "%wait:research.{@1}.cdx" not in final
     assert "%wait:research.{@1}.cld" in final
     assert "1-researcher swarm" in cld
@@ -1308,7 +1327,7 @@ def test_research_swarm_hard_disabled_provider_drops_segment() -> None:
     disable_provider("codex", 900.0, source="test", mode="hard")
     (cld, final) = _swarm_segments({"codex": "true"})
     assert "%id(cdx," not in cld + final
-    assert "%id(cld, clan=research.{@1})" in cld
+    assert "%id(!cld, clan=research.{@1})" in cld
     assert "%wait:research.{@1}.cdx" not in final
     assert "%wait:research.{@1}.cld" in final
     for directives in _plan_agent_payloads([cld, final]):
@@ -1320,8 +1339,8 @@ def test_research_swarm_soft_disabled_provider_keeps_segment() -> None:
     segments = _swarm_segments({})
     assert len(segments) == 3
     cdx, cld, final = segments
-    assert "%id(cdx, clan=research.{@1})" in cdx
-    assert "%id(cld, clan=research.{@1})" in cld
+    assert "%id(!cdx, clan=research.{@1})" in cdx
+    assert "%id(!cld, clan=research.{@1})" in cld
     assert "%wait:research.{@1}.cdx" in final
     assert "2-researcher swarm" in cdx
     _assert_each_segment_has_one_queue(segments)
@@ -1331,7 +1350,7 @@ def test_research_swarm_soft_disabled_agy_keeps_gemini_segment() -> None:
     disable_provider("agy", 900.0, source="test", mode="soft")
     segments = _swarm_segments({"gemini": "true"})
     assert len(segments) == 4
-    assert any("%id(gem," in segment for segment in segments)
+    assert any("%id(!gem," in segment for segment in segments)
 
 
 def test_research_swarm_all_researchers_off_yields_lead_only() -> None:
@@ -1345,7 +1364,7 @@ def test_research_swarm_all_researchers_off_yields_lead_only() -> None:
         }
     )
     assert "%clan(research.{@1}" in final
-    assert "%id:research.{@1}.final" in final
+    assert "%id(!research.{@1}.final)" in final
     assert "%wait:research.{@1}.cdx" not in final
     assert "%wait:research.{@1}.cld" not in final
     assert "%wait:research.{@1}.grk" not in final
@@ -1401,8 +1420,9 @@ def test_research_swarm_clan_resolves_from_lead_declaration() -> None:
     assert lead.identity == f"{clan}.final"
     assert lead.clan_tribe == "research"
     assert lead.clan_summary is not None
-    assert "RESEARCH PROMPT:" in lead.clan_summary
-    assert "some topic" in lead.clan_summary
+    assert "RESEARCH SWARM" in lead.clan_summary
+    assert "some topic" not in lead.clan_summary
+    assert "RESEARCH PROMPT:" not in lead.clan_summary
 
 
 def test_research_prompt_suffix_branch_renders_without_artifacts() -> None:
@@ -1674,7 +1694,7 @@ def test_research_swarm_linker_opt_in_adds_segment() -> None:
     segments = _swarm_segments({}, linker=True)
     assert len(segments) == 4
     *_, final, linker = segments
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%m:@xlarge" in linker
     assert "%wait:research.{@1}.final" in linker
     assert "%wait:research.{@1}.image" not in linker
@@ -1751,8 +1771,8 @@ def test_research_swarm_image_implies_linker_without_duplicates() -> None:
     segments = _swarm_segments({}, image=True)
     assert len(segments) == 5
     *_, final, image, linker = segments
-    assert "%id(image, clan=research.{@1})" in image
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!image, clan=research.{@1})" in image
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%wait:research.{@1}.final" in image
     assert "%wait:research.{@1}.final" in linker
     assert "%wait:research.{@1}.image" in linker
@@ -1763,7 +1783,7 @@ def test_research_swarm_image_implies_linker_without_duplicates() -> None:
 
     both = _swarm_segments({"linker": "true"}, image=True)
     assert len(both) == 5
-    assert sum("%id(linker," in segment for segment in both) == 1
+    assert sum("%id(!linker," in segment for segment in both) == 1
     _assert_each_segment_has_one_queue(segments)
     _assert_each_segment_has_one_queue(both)
 
@@ -1794,10 +1814,10 @@ def test_research_swarm_diagrams_image_matrix(
     assert plan.diagnostics == []
 
     image_segments = [
-        segment for segment in segments if "%id(image, clan=research.{@1})" in segment
+        segment for segment in segments if "%id(!image, clan=research.{@1})" in segment
     ]
     linker_segments = [
-        segment for segment in segments if "%id(linker, clan=research.{@1})" in segment
+        segment for segment in segments if "%id(!linker, clan=research.{@1})" in segment
     ]
     joined = "\n".join(segments)
     opening_lines = [
@@ -1886,14 +1906,14 @@ def test_research_swarm_audio_opt_in_adds_segment_with_linker() -> None:
     segments = _swarm_segments({}, audio=True)
     assert len(segments) == 5
     *_, final, linker, audio = segments
-    assert "%id(audio, clan=research.{@1})" in audio
+    assert "%id(!audio, clan=research.{@1})" in audio
     assert "%m:@audio" in audio
     assert "%wait:research.{@1}.final" in audio
     assert "%wait:research.{@1}.linker" not in audio
     assert "#fork:research.{@1}.final" in audio
     assert "#research/audio" in audio
     assert "%if(" not in audio
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%wait:research.{@1}.audio" in linker
     assert "Write the consolidated report to `<name>/<name>__final.md`:" in final
     assert "<name>_narration.md" in final
@@ -1905,7 +1925,7 @@ def test_research_swarm_audio_opt_in_waits_only_for_lead() -> None:
     segments = _swarm_segments({}, linker=True, audio=True)
     assert len(segments) == 5
     *_, final, linker, audio = segments
-    assert "%id(audio, clan=research.{@1})" in audio
+    assert "%id(!audio, clan=research.{@1})" in audio
     assert "%m:@audio" in audio
     assert "%wait:research.{@1}.final" in audio
     assert "%wait:research.{@1}.linker" not in audio
@@ -1913,7 +1933,7 @@ def test_research_swarm_audio_opt_in_waits_only_for_lead() -> None:
     assert "#fork:research.{@1}.final" in audio
     assert "#research/audio" in audio
     assert "%if(" not in audio
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%wait:research.{@1}.audio" in linker
     assert "Write the consolidated report to `<name>/<name>__final.md`:" in final
     assert "<name>_narration.md" in final
@@ -2001,7 +2021,7 @@ def test_research_swarm_audio_planner_edges_and_lead_source(
     assert "as `cover` when it exists" not in normalized_audio
 
     lead_segment = next(
-        segment for segment in segments if "%id:research.{@1}.final" in segment
+        segment for segment in segments if "%id(!research.{@1}.final)" in segment
     )
     assert "<name>__final.md" in lead_segment
 
@@ -2033,8 +2053,8 @@ def test_research_swarm_audio_expanded_uses_generated_cover_across_editions() ->
 def test_research_swarm_audio_implies_linker() -> None:
     segments = _swarm_segments({}, audio=True)
     assert len(segments) == 5
-    assert sum("%id(linker," in segment for segment in segments) == 1
-    assert sum("%id(audio," in segment for segment in segments) == 1
+    assert sum("%id(!linker," in segment for segment in segments) == 1
+    assert sum("%id(!audio," in segment for segment in segments) == 1
 
 
 def test_research_swarm_audio_model_routes_to_audio_only() -> None:
@@ -2054,7 +2074,7 @@ def test_research_swarm_audio_model_routes_to_audio_only() -> None:
 def test_research_swarm_audio_ignores_swarm_wait_argument() -> None:
     segments = _swarm_segments({"wait": "research.0f.final"}, audio=True)
     audio = segments[-1]
-    assert "%id(audio, clan=research.{@1})" in audio
+    assert "%id(!audio, clan=research.{@1})" in audio
     assert "%wait:research.0f.final" not in audio
     assert "%wait:research.{@1}.final" in audio
 
@@ -2063,7 +2083,7 @@ def test_research_swarm_audio_carries_queue_options() -> None:
     segments = _swarm_segments({"runners": "8", "priority": "5"}, audio=True)
     _assert_each_segment_has_one_queue(segments, runners=8, priority=5)
     audio = segments[-1]
-    assert "%id(audio, clan=research.{@1})" in audio
+    assert "%id(!audio, clan=research.{@1})" in audio
     assert "%q(8, w=0.25, priority=5)" in audio
 
     combo = _swarm_segments({"runners": "8", "priority": "5"}, image=True, audio=True)
@@ -2119,7 +2139,7 @@ def test_research_swarm_audio_edition_with_linker_and_image() -> None:
     )
     assert len(linker_segments) == 5
     *_, linker, audio = linker_segments
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%wait:research.{@1}.audio" in linker
     assert "%wait:research.{@1}.linker" not in audio
     assert "#research/audio(edition=full)" in audio
@@ -2140,7 +2160,7 @@ def test_research_swarm_audio_edition_with_linker_and_image() -> None:
 
 def test_research_swarm_linker_listen_card_only_when_audio() -> None:
     audio_linker = _swarm_segments({}, audio=True)[-2]
-    assert "%id(linker, clan=research.{@1})" in audio_linker
+    assert "%id(!linker, clan=research.{@1})" in audio_linker
     assert "**Listen card.**" in audio_linker
     assert '<div class="listen">' in audio_linker
     assert "♫ **Brief audio edition**" in audio_linker
@@ -2322,7 +2342,7 @@ def test_research_swarm_figure_links_do_not_look_like_macro_syntax() -> None:
 def test_research_swarm_linker_ignores_swarm_wait_argument() -> None:
     segments = _swarm_segments({"wait": "research.0f.final"}, linker=True)
     linker = segments[-1]
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%wait:research.0f.final" not in linker
     assert "%wait:research.{@1}.final" in linker
 
@@ -2331,7 +2351,7 @@ def test_research_swarm_linker_carries_queue_options() -> None:
     segments = _swarm_segments({"runners": "8", "priority": "5"}, linker=True)
     _assert_each_segment_has_one_queue(segments, runners=8, priority=5)
     linker = segments[-1]
-    assert "%id(linker, clan=research.{@1})" in linker
+    assert "%id(!linker, clan=research.{@1})" in linker
     assert "%q(8, w=0.25, priority=5)" in linker
 
     combo = _swarm_segments({"runners": "8", "priority": "5"}, image=True)
@@ -2489,7 +2509,7 @@ def test_research_swarm_tables_to_lists_step3_hygiene() -> None:
                 linker = next(
                     segment
                     for segment in segments
-                    if "%id(linker, clan=research.{@1})" in segment
+                    if "%id(!linker, clan=research.{@1})" in segment
                 )
                 step3 = linker.split("3. **Restructure**", 1)[1].split(
                     "4. **Validate every link carried over.**", 1
@@ -2675,3 +2695,199 @@ def test_research_macros_keep_deferred_jinja_out_of_inline_code() -> None:
                             "inline code is literal and {{ ... }} is never "
                             "substituted"
                         )
+
+
+def _bead_return_argv(segment: str) -> list[str]:
+    match = re.search(r"`(sase bead return [^`]+)`", segment)
+    assert match is not None, segment
+    return shlex.split(match.group(1))
+
+
+def _unit_owner(payload: AgentUnitWire) -> str:
+    identity = payload.identity or ""
+    if payload.clan and identity and "." not in identity:
+        return f"{payload.clan}.{identity}"
+    return identity
+
+
+def test_research_swarm_omitted_bead_id_keeps_placeholder_clan() -> None:
+    segments = _swarm_segments({})
+    assert len(segments) == 3
+    cdx, cld, final = segments
+    assert "%id(!cdx, clan=research.{@1})" in cdx
+    assert "%id(!cld, clan=research.{@1})" in cld
+    assert "%id(!research.{@1}.final)" in final
+    assert "bead=" not in final
+    assert "%clan(research.{@1}" in final
+    assert "RESEARCH SWARM" in final
+    assert "RESEARCH PROMPT:" not in final.split("%clan", 1)[1].split("\n", 1)[0]
+    assert "some topic" not in final.split("%clan", 1)[1].split("\n", 1)[0]
+    assert "sase artifact create" not in final
+    assert "Bead delivery" not in final
+    assert "sase bead return" not in final
+    payloads = _plan_agent_payloads(segments)
+    assert {payload.identity_force_reuse for payload in payloads} == {True}
+
+
+def test_research_swarm_dotted_bead_id_owns_members_and_lead() -> None:
+    segments = _swarm_segments({"bead_id": "dev-7.2"})
+    clan = "research.dev-7_2"
+    cdx, cld, final = segments
+    assert "%id(!cdx, clan=research.dev-7_2)" in cdx
+    assert "%id(!cld, clan=research.dev-7_2)" in cld
+    assert f"%id(!{clan}.final, bead=dev-7.2)" in final
+    assert "%clan(research.dev-7_2" in final
+    assert "RESEARCH TASK dev-7.2:" in final
+    assert "{@1}" not in "\n".join(segments)
+    assert "%wait:research.dev-7_2.cdx" in final
+    assert "%wait:research.dev-7_2.cld" in final
+    assert "sase artifact create" in final
+    assert "Bead delivery (`dev-7.2`)" in final
+    assert "linker enabled" not in final
+    argv = _bead_return_argv(final)
+    assert argv[:4] == ["sase", "bead", "return", "dev-7.2"]
+    evidence = [argv[i + 1] for i, part in enumerate(argv) if part == "-e"]
+    assert evidence == [
+        "<file:explicit:<id>>",
+        "research:<YYYYMM>/<name>/<name>.md",
+    ]
+    assert "sase bead close dev-7.2" in final
+    payloads = _plan_agent_payloads(segments)
+    assert [_unit_owner(payload) for payload in payloads] == [
+        f"{clan}.cdx",
+        f"{clan}.cld",
+        f"{clan}.final",
+    ]
+    assert payloads[-1].bead_id == "dev-7.2"
+    assert all(payload.identity_force_reuse for payload in payloads)
+    assert sum(payload.clan_declared for payload in payloads) == 1
+
+
+def test_research_swarm_bead_id_linker_keeps_lead_open() -> None:
+    segments = _swarm_segments({"bead_id": "dev-7.2"}, linker=True)
+    *_, final, linker = segments
+    assert "%id(!linker, clan=research.dev-7_2)" in linker
+    assert "%id(!research.dev-7_2.final, bead=dev-7.2)" in final
+    assert final.count("sase artifact create") == 1
+    assert "linker enabled" in final
+    assert 'bead_action: "keep"' in final
+    assert "sase bead return" not in final
+    assert "sase bead close" not in final
+    assert linker.count("sase artifact create") == 1
+    argv = _bead_return_argv(linker)
+    assert argv[3] == "dev-7.2"
+    evidence = [argv[i + 1] for i, part in enumerate(argv) if part == "-e"]
+    assert evidence == [
+        "<file:explicit:<id>>",
+        "research:<YYYYMM>/<name>/<name>.md",
+    ]
+    assert "sase bead close dev-7.2" in linker
+    assert "Do not close any other bead" in linker
+    payloads = _plan_agent_payloads(segments)
+    owners = [_unit_owner(payload) for payload in payloads]
+    assert owners[-2:] == ["research.dev-7_2.final", "research.dev-7_2.linker"]
+    assert payloads[-2].bead_id == "dev-7.2"
+    assert payloads[-1].bead_id is None
+
+
+def test_research_swarm_bead_id_plan_and_linker_register_once() -> None:
+    segments = _swarm_segments({"bead_id": "sase-1.2"}, linker=True, plan=True)
+    final = next(
+        segment
+        for segment in segments
+        if "%id(!research.sase-1_2.final, bead=sase-1.2)" in segment
+    )
+    linker = next(
+        segment
+        for segment in segments
+        if "%id(!linker, clan=research.sase-1_2)" in segment
+    )
+    planner = next(
+        segment
+        for segment in segments
+        if "%id(!plan, clan=research.sase-1_2)" in segment
+    )
+    assert final.count("sase artifact create") == 1
+    assert "linker agent `research.sase-1_2.linker` and planning" in final
+    assert "sase bead return" not in final
+    assert "sase bead return sase-1.2" in linker
+    assert "sase bead return" not in planner
+    assert "sase bead close" not in planner
+    assert planner.count("%wait:") == 1
+    assert "%wait:research.sase-1_2.final" in planner
+
+
+def test_research_swarm_bead_id_gemini_grok_image_matrix() -> None:
+    segments = _swarm_segments(
+        {"bead_id": "dev-7.2", "gemini": "true", "grok": "true"},
+        image=True,
+    )
+    assert len(segments) == 7
+    owners = [_unit_owner(payload) for payload in _plan_agent_payloads(segments)]
+    assert owners == [
+        "research.dev-7_2.cdx",
+        "research.dev-7_2.cld",
+        "research.dev-7_2.grk",
+        "research.dev-7_2.gem",
+        "research.dev-7_2.final",
+        "research.dev-7_2.image",
+        "research.dev-7_2.linker",
+    ]
+    assert sum("Bead delivery" in segment for segment in segments) == 2
+    assert sum("sase bead return" in segment for segment in segments) == 1
+    assert "sase bead return" in segments[-1]
+
+
+def test_research_swarm_bead_id_diagrams_and_audio_separately() -> None:
+    diagrams = _swarm_segments({"bead_id": "dev-7"}, diagrams=True)
+    audio = _swarm_segments({"bead_id": "dev-7"}, audio=True)
+    assert any("%id(!image, clan=research.dev-7)" in segment for segment in diagrams)
+    assert any("%id(!linker, clan=research.dev-7)" in segment for segment in diagrams)
+    assert any("%id(!audio, clan=research.dev-7)" in segment for segment in audio)
+    assert any("%id(!linker, clan=research.dev-7)" in segment for segment in audio)
+    assert all("%id(!audio," not in segment for segment in diagrams)
+    assert all("%id(!image," not in segment for segment in audio)
+    for segments in (diagrams, audio):
+        lead = next(
+            segment for segment in segments if "You are the lead researcher" in segment
+        )
+        linker = next(segment for segment in segments if "%id(!linker," in segment)
+        assert 'bead_action: "keep"' in lead
+        assert _bead_return_argv(linker)[3] == "dev-7"
+
+
+def test_research_swarm_bead_id_plan_true_alone_closes_on_lead() -> None:
+    segments = _swarm_segments({"bead_id": "dev-7.2"}, plan=True)
+    assert len(segments) == 4
+    final = segments[-2]
+    planner = segments[-1]
+    assert "%id(!plan, clan=research.dev-7_2)" in planner
+    assert "sase bead return dev-7.2" in final
+    assert "sase bead return" not in planner
+    assert "linker enabled" not in final
+    assert final.count("sase artifact create") == 1
+
+
+def test_research_swarm_bead_id_model_overrides_and_framing() -> None:
+    catalog = {"research_swarm": _research_macros()["research_swarm"]}
+    expanded = process_macro_references_with_catalog(
+        "#research_swarm(bead_id=dev-7.2, lead_model=codex/lead-custom, "
+        "claude_model=claude/claude-custom):: Compare options",
+        catalog,
+        raise_on_error=True,
+        preserve_segment_separators=True,
+    )
+    segments = split_segments_protecting_fences(expanded)
+    assert any("Compare options" in segment for segment in segments)
+    assert "%m:codex/lead-custom" in segments[-1]
+    assert "%m:claude/claude-custom" in segments[1]
+    assert "%id(!research.dev-7_2.final, bead=dev-7.2)" in segments[-1]
+    assert "Compare options" in segments[0]
+    assert all("{@1}" not in segment for segment in segments)
+
+
+def test_research_swarm_bead_id_hard_disabled_provider_still_filters() -> None:
+    disable_provider("grok", 900.0, source="test", mode="hard")
+    segments = _swarm_segments({"bead_id": "dev-7.2", "grok": "true"})
+    assert all("%id(!grk," not in segment for segment in segments)
+    assert "%id(!research.dev-7_2.final, bead=dev-7.2)" in segments[-1]

@@ -155,6 +155,20 @@ input:
     description:
       Model alias or provider model for the `<clan>.plan` agent. Supplying it alone never
       launches the planner.
+  - name: bead_id
+    type: word
+    default: null
+    description:
+      Optional bead bound to this swarm. When supplied, member names are force-reused
+      under `research.<id>` with dots replaced by underscores, the lead is associated
+      with the original id, and only one agent publishes and closes that bead.
+task_dispatch:
+  prompt_input: prompt
+  bead_input: bead_id
+  delivery_kind: research
+  output_stores: [research, agents]
+  plan_arg: plan
+  linker_args: [linker, image, diagrams, audio]
 macros:
   _queue:
     description: Runner-queue admission shared by every swarm member.
@@ -184,6 +198,7 @@ macros:
 {%- set run_diagrams = image if diagrams is none else diagrams -%}
 {%- set run_visual = image or run_diagrams -%}
 {%- set run_linker = linker or run_visual or audio -%}
+{%- set clan = ("research." ~ (bead_id | replace(".", "_"))) if bead_id else "research.{@1}" -%}
 {%- set lead_report = "<name>__final.md" if run_linker else "<name>.md" -%}
 {%- set drafts = [] -%}
 {%- for r in researchers %}{% set _ = drafts.append("<name>__" ~ r.short ~ ".md") %}{% endfor -%}
@@ -200,12 +215,12 @@ macros:
 {%- endmacro -%}
 {%- for r in researchers %}
 {%- set peers = researchers | rejectattr("short", "equalto", r.short) | list %}
-%id({{ r.short }}, clan=research.{@1})
+%id(!{{ r.short }}, clan={{ clan }})
 %m:{{ r.model }} {% if wait %}%wait:{{ wait }} {% endif %}#_queue
 
 You are researcher {{ r.short }} in a {{ researchers | length }}-researcher swarm.
 {% if peers -%}
-The other {{ "researcher" if peers | length == 1 else "researchers" }}, {% for p in peers %}`research.{@1}.{{ p.short }}`{% if not loop.last %}, {% endif %}{% endfor %}, {{ "is" if peers | length == 1 else "are" }} independently investigating the same request and will write {{ "its" if peers | length == 1 else "their" }} own self-named {{ "report" if peers | length == 1 else "reports" }} ending in {% for p in peers %}`__{{ p.short }}.md`{% if not loop.last %} and {% endif %}{% endfor %}. Your report will end in `__{{ r.short }}.md`.
+The other {{ "researcher" if peers | length == 1 else "researchers" }}, {% for p in peers %}`{{ clan }}.{{ p.short }}`{% if not loop.last %}, {% endif %}{% endfor %}, {{ "is" if peers | length == 1 else "are" }} independently investigating the same request and will write {{ "its" if peers | length == 1 else "their" }} own self-named {{ "report" if peers | length == 1 else "reports" }} ending in {% for p in peers %}`__{{ p.short }}.md`{% if not loop.last %} and {% endif %}{% endfor %}. Your report will end in `__{{ r.short }}.md`.
 {% else -%}
 You are the only independent researcher in this swarm. Your report will end in `__{{ r.short }}.md`.
 {% endif %}
@@ -224,8 +239,12 @@ findings after you have all finished.
 ---
 {% endfor %}
 
-%clan(research.{@1}, tribe=research, summary=[[[bold]RESEARCH PROMPT:[/bold] {{ prompt }}]]) %id:research.{@1}.final %m:{{ lead_model }}
-{% for r in researchers %}%wait:research.{@1}.{{ r.short }} {% endfor %}#_queue
+{%- if bead_id -%}
+%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH TASK {{ bead_id }}:[/bold]]]) %id(!{{ clan }}.final, bead={{ bead_id }}) %m:{{ lead_model }}
+{%- else -%}
+%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH SWARM[/bold]]]) %id(!{{ clan }}.final) %m:{{ lead_model }}
+{%- endif %}
+{% for r in researchers %}%wait:{{ clan }}.{{ r.short }} {% endfor %}#_queue
 
 {% if researchers -%}
 You are the lead researcher: {{ researchers | length }} independent {{ "researcher has" if researchers | length == 1 else "researchers have" }} reported on the request
@@ -243,7 +262,7 @@ Research request:
 {{ prompt }}
 {%- if plan %}
 
-A planning agent, `research.{@1}.plan`, will turn your report into an implementation
+A planning agent, `{{ clan }}.plan`, will turn your report into an implementation
 plan, so state your verdict (build, don't build, or not yet) plainly and give every
 open question a recommended default.
 {%- endif %}
@@ -270,7 +289,7 @@ Steps:
 {% if researchers -%}
 1. From the registered reports above, identify exactly one report per expected suffix
    in {{ researchers | map(attribute='short') | join(', ') }}, belonging to this
-   dispatch's {% for r in researchers %}`research.{@1}.{{ r.short }}`{% if not loop.last %}, {% endif %}{% endfor %} {{ "dependency" if researchers | length == 1 else "dependencies" }}, matching by `wait_name` and the canonical research
+   dispatch's {% for r in researchers %}`{{ clan }}.{{ r.short }}`{% if not loop.last %}, {% endif %}{% endfor %} {{ "dependency" if researchers | length == 1 else "dependencies" }}, matching by `wait_name` and the canonical research
    label's existing `__<suffix>.md` suffix. Never reassign suffixes from list order.
    Read each report through its canonical research reference (or the `ref` field's
    `file:<id>` reference if the original has
@@ -305,14 +324,14 @@ Steps:
 {%- if run_linker %}
 
    Do not create `<name>/<name>.md`, not even as a placeholder, because the linker
-   agent `research.{@1}.linker` publishes it from your report.
+   agent `{{ clan }}.linker` publishes it from your report.
 {%- endif %}
-{%- if run_linker or plan %}
+{%- if run_linker or plan or bead_id %}
 
 5. After the write succeeds, register the consolidated report as a durable snapshot so
-   {% if run_linker and plan %}the linker agent `research.{@1}.linker` and planning
-   agent `research.{@1}.plan`{% elif run_linker %}the linker agent, `research.{@1}.linker`,{% else %}the
-   planning agent `research.{@1}.plan`{% endif %} can find it:
+   {% if run_linker and plan %}the linker agent `{{ clan }}.linker` and planning
+   agent `{{ clan }}.plan`{% elif run_linker %}the linker agent, `{{ clan }}.linker`,{% elif plan %}the
+   planning agent `{{ clan }}.plan`{% else %}the bead return for `{{ bead_id }}`{% endif %} can find it:
 
    sase artifact create -p "<absolute-report-path>" -l "research:<repo-relative-report-path>"
 
@@ -325,10 +344,40 @@ Steps:
 Final layout:
 
 {{ tree(lead_files) }}
+{%- if bead_id %}
+{%- if run_linker %}
+
+## Bead delivery (`{{ bead_id }}`, linker enabled)
+
+You remain bound to `{{ bead_id }}` while producing and registering
+`<YYYYMM>/<name>/<name>__final.md` for `{{ clan }}.linker`.
+Do NOT publish `<name>.md`, do NOT record a final `done` return on
+`{{ bead_id }}`, and do NOT close `{{ bead_id }}`: keep `{{ bead_id }}` open
+(`bead_action: "keep"` in `/sase_final`) so `{{ clan }}.linker`
+publishes canonical `<name>.md`, records the bead return, and
+closes `{{ bead_id }}`.
+{%- else %}
+
+## Bead delivery (`{{ bead_id }}`)
+
+You are the bead-bound lead researcher for `{{ bead_id }}`. After registering
+the canonical report above, record the structured return and close only that
+bead:
+1. Record the printed `file:explicit:<id>` reference from registration.
+2. Record the structured bead return on `{{ bead_id }}` citing BOTH that
+   `file:explicit:<id>` reference and `research:<YYYYMM>/<name>/<name>.md`
+   (never pass `--no-evidence` when a report exists):
+   `sase bead return {{ bead_id }} -o done -s "<concise summary>" -v "<verification>" -e <file:explicit:<id>> -e research:<YYYYMM>/<name>/<name>.md`
+3. Close only `{{ bead_id }}` with
+   `sase bead close {{ bead_id }} --note "<summary>"`
+   (or finish with `bead_action: "close"` in `/sase_final` after
+   recording the return).
+{%- endif %}
+{%- endif %}
 ---
 
-%if(should_run={{ run_visual }}) %id(image, clan=research.{@1}) %m:{{ image_model }}
-%wait:research.{@1}.final #_queue #fork:research.{@1}.final{% if image %} #research/image{% endif %}
+%if(should_run={{ run_visual }}) %id(!image, clan={{ clan }}) %m:{{ image_model }}
+%wait:{{ clan }}.final #_queue #fork:{{ clan }}.final{% if image %} #research/image{% endif %}
 {%- if run_diagrams %}
 
 The lead researcher's registered report:
@@ -339,11 +388,11 @@ The lead researcher's registered report:
 {%- endif %}
 ---
 
-%if(should_run={{ run_linker }}) %id(linker, clan=research.{@1}) %m:{{ linker_model }}
-%wait:research.{@1}.final {% if run_visual %}%wait:research.{@1}.image {% endif %}{% if audio %}%wait:research.{@1}.audio {% endif %}#_queue
+%if(should_run={{ run_linker }}) %id(!linker, clan={{ clan }}) %m:{{ linker_model }}
+%wait:{{ clan }}.final {% if run_visual %}%wait:{{ clan }}.image {% endif %}{% if audio %}%wait:{{ clan }}.audio {% endif %}#_queue
 
 You are the linker agent for a research swarm. The lead researcher,
-`research.{@1}.final`, has written a consolidated report on the request below. Your job
+`{{ clan }}.final`, has written a consolidated report on the request below. Your job
 is to publish that report as the canonical `<name>.md`: the file readers open, and the
 one SASE renders into a Highlights PDF. You are an editor, not a researcher. The new
 file must carry exactly the lead's meaning and intent. Do not do research of your own:
@@ -395,7 +444,7 @@ The audio agent's narrated edition:
 Steps:
 
 1. **Identify the source.** From the registered reports above, find exactly one entry
-   with `wait_name` `research.{@1}.final` whose label has the form
+   with `wait_name` `{{ clan }}.final` whose label has the form
    `research:<YYYYMM>/<name>/<name>__final.md`. If there is not exactly one such entry,
    stop and report the missing or ambiguous input instead of guessing. Open the research
    repo with `/sase_repo`, then read the report through its canonical research reference
@@ -404,9 +453,9 @@ Steps:
    date. Do not read predecessor chat transcripts. Never modify, move, or delete
    `<name>__final.md` or the drafts{%- if run_diagrams %} or `<name>.diagrams.md`{%- endif %}.
    {%- if run_diagrams %}
-   Read the `diagrams` variable of `research.{@1}.image`. Only when its `status` is
+   Read the `diagrams` variable of `{{ clan }}.image`. Only when its `status` is
    `ready`, take exactly one listed `diagrams:` entry from `wait_name`
-   `research.{@1}.image` whose label is
+   `{{ clan }}.image` whose label is
    `diagrams:<YYYYMM>/<name>/<name>.diagrams.md` for the lead's own
    `<YYYYMM>/<name>/`. Read it with `sase artifact read`, and confirm its `source`
    equals the lead's label. Publish with no proposed diagrams, and say why in the
@@ -436,7 +485,7 @@ Steps:
      does not state into it. It is not a heading, so it gets no section number and no
      TOC entry.
    {%- if audio %}
-   - **Listen card.** Facts come from the `audio` variable of `research.{@1}.audio`
+   - **Listen card.** Facts come from the `audio` variable of `{{ clan }}.audio`
      when `ok` is true. If the variable is missing but an `audio:<episode_id>`
      artifact is listed, recover the facts with `sase listen ls <episode_id> --json`
      (or `sase-listen ls <episode_id> --json`, or `uvx sase-listen ls <episode_id> --json`):
@@ -649,18 +698,32 @@ Steps:
 Final layout:
 
 {{ tree(linker_files) }}
+{%- if bead_id %}
+
+## Bead delivery (`{{ bead_id }}`)
+
+After writing `<YYYYMM>/<name>/<name>.md` and registering it (saving your
+printed `file:explicit:<id>` reference):
+1. Record the structured bead return on `{{ bead_id }}` citing YOUR own
+   `file:explicit:<id>` reference and `research:<YYYYMM>/<name>/<name>.md`
+   (never pass `--no-evidence` when publishing a canonical report):
+   `sase bead return {{ bead_id }} -o done -s "<concise summary>" -v "<verification>" -e <file:explicit:<id>> -e research:<YYYYMM>/<name>/<name>.md`
+2. Close `{{ bead_id }}` via `sase bead close {{ bead_id }} --note "<summary>"`
+   (or finish with `bead_action: "close"` in `/sase_final` after recording
+   the return). Do not close any other bead.
+{%- endif %}
 ---
 
-%if(should_run={{ audio }}) %id(audio, clan=research.{@1}) %m:{{ audio_model }}
-%wait:research.{@1}.final #_queue #fork:research.{@1}.final #research/audio(edition={{ audio_edition }})
+%if(should_run={{ audio }}) %id(!audio, clan={{ clan }}) %m:{{ audio_model }}
+%wait:{{ clan }}.final #_queue #fork:{{ clan }}.final #research/audio(edition={{ audio_edition }})
 {%- if plan %}
 ---
 
-%if(should_run={{ plan }}) %id(plan, clan=research.{@1}) %m:{{ plan_model }}
-%wait:research.{@1}.final #_plan_queue
+%if(should_run={{ plan }}) %id(!plan, clan={{ clan }}) %m:{{ plan_model }}
+%wait:{{ clan }}.final #_plan_queue
 
 You are the planning agent for a research swarm. The request below was the swarm's
-research brief; the lead researcher, `research.{@1}.final`, has already answered it.
+research brief; the lead researcher, `{{ clan }}.final`, has already answered it.
 Plan the implementation its report recommends.
 
 Original request (context; already researched):
