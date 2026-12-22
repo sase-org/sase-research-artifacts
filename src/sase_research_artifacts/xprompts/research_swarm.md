@@ -148,7 +148,8 @@ input:
       After the lead researcher finishes, launch `<clan>.plan`, which reads the lead's
       registered report and proposes an implementation plan for your review through
       `#research/plan`. Runs alongside the image, audio, and linker agents and never
-      implies them.
+      implies them. With `bead_id`, the planner owns that bead, so its delivery is the
+      approved plan rather than the report.
   - name: plan_model
     type: model
     default: "@xlarge"
@@ -160,8 +161,10 @@ input:
     default: null
     description:
       Optional bead bound to this swarm. When supplied, member names are force-reused
-      under `research.<id>` with dots replaced by underscores, the lead is associated
-      with the original id, and only one agent publishes and closes that bead.
+      under `research.<id>` with dots replaced by underscores, and exactly one member is
+      associated with the original id. Without a planner that is the lead, and the agent
+      that publishes the canonical report returns and closes the bead. With `plan=true`
+      it is the planner, and neither the lead nor the linker returns or closes it.
 task_dispatch:
   prompt_input: prompt
   bead_input: bead_id
@@ -240,7 +243,9 @@ findings after you have all finished.
 ---
 {% endfor %}
 
-{%- if bead_id -%}
+{%- if bead_id and plan -%}
+%id(!final, clan={{ clan }}) %m:{{ lead_model }}
+{%- elif bead_id -%}
 %clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH TASK {{ bead_id }}[/bold]]]) %id(!{{ clan }}.final, bead={{ bead_id }}) %m:{{ lead_model }}
 {%- else -%}
 %clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH PROMPT:[/bold] {{ prompt | replace("[[", "[ [") | replace("]]", "] ]") }}]]) %id:{{ clan }}.final %m:{{ lead_model }}
@@ -346,7 +351,14 @@ Final layout:
 
 {{ tree(lead_files) }}
 {%- if bead_id %}
-{%- if run_linker %}
+{%- if plan %}
+
+## Bead delivery (`{{ bead_id }}`, planner enabled)
+
+`{{ clan }}.plan` owns `{{ bead_id }}` and delivers it. You are not bound to it: finish
+after registering your report, and do NOT record a return on `{{ bead_id }}` or close
+it.
+{%- elif run_linker %}
 
 ## Bead delivery (`{{ bead_id }}`, linker enabled)
 
@@ -699,7 +711,14 @@ Steps:
 Final layout:
 
 {{ tree(linker_files) }}
-{%- if bead_id %}
+{%- if bead_id and plan %}
+
+## Bead delivery (`{{ bead_id }}`, planner enabled)
+
+`{{ clan }}.plan` owns `{{ bead_id }}` and delivers it. You are not bound to it: finish
+after publishing and registering `<name>.md`, and do NOT record a return on
+`{{ bead_id }}` or close it.
+{%- elif bead_id %}
 
 ## Bead delivery (`{{ bead_id }}`)
 
@@ -720,7 +739,7 @@ printed `file:explicit:<id>` reference):
 {%- if plan %}
 ---
 
-%if(should_run={{ plan }}) %id({{ reuse }}plan, clan={{ clan }}) %m:{{ plan_model }}
+%if(should_run={{ plan }}) {% if bead_id %}%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH TASK {{ bead_id }}[/bold]]]) %id(!{{ clan }}.plan, bead={{ bead_id }}){% else %}%id({{ reuse }}plan, clan={{ clan }}){% endif %} %m:{{ plan_model }}
 %wait:{{ clan }}.final #_plan_queue
 
 You are the planning agent for a research swarm. The request below was the swarm's
@@ -732,4 +751,32 @@ Original request (context; already researched):
 {{ prompt }}
 
 #research/plan
+{%- if bead_id %}
+
+## Bead delivery (`{{ bead_id }}`)
+
+You own `{{ bead_id }}`: no other member of this swarm records its return or closes it.
+Follow the case that applies:
+
+- **While proposing a plan:** keep `{{ bead_id }}` open (`bead_action: "keep"` in
+  `/sase_final`). The approved plan delivers it, not this turn.
+- **Tale:** make the plan's last step record
+  `sase bead return {{ bead_id }} -o done -s "<concise summary>" -v "<verification>" -e <plan-ref-or-URL> -e <report-label>`
+  and then close the bead through the coder's `/sase_final` with
+  `bead_action: "close"`. The approved coder inherits `{{ bead_id }}`.
+- **Epic:** make the plan tell the land agent to record that same
+  `sase bead return {{ bead_id }}` before it closes the child epic.
+- **Evidence for both:** `<report-label>` is the `research:` label of the lead's report
+  you read, so write that label into the plan.
+- **No plan (the go / no-go exit above):** the report is the delivered result.
+  1. Record the return, citing the report's registered `file:explicit:<id>` ref and its
+     `research:` label exactly as the wait records list them:
+     `sase bead return {{ bead_id }} -o done -s "<the report's recommendation and why>" -v "<verification>" -e <file:explicit:<id>> -e <report-label>`
+     Never cite `<name>.md` unless it is the record you read: the linker may not have
+     published it yet.
+  2. Close it with `sase bead close {{ bead_id }} --note "<summary>"`, then finish
+     through `/sase_final`.
+  If you hand off a question instead, keep the bead open.
+- **Missing or ambiguous report:** record no `done` return and leave `{{ bead_id }}` open.
+{%- endif %}
 {%- endif %}

@@ -9,6 +9,7 @@ its ``sase`` floor when a release carries the capability.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -93,11 +94,12 @@ def _directives(plan: Any) -> dict[str, Any]:
     }
 
 
-def test_visual_and_planned_swarm_has_one_bead_lead_and_ordered_dependencies() -> None:
+def test_visual_and_planned_swarm_has_one_bead_owner_and_ordered_dependencies() -> None:
     plan = _compile("#research_swarm(image=true, plan=true):: Compare options")
 
     assert plan.clan == _CLAN
-    assert plan.lead_name == f"{_CLAN}.final"
+    # `lead_name` is the bead-bound member: the planner, never the lead researcher.
+    assert plan.lead_name == f"{_CLAN}.plan"
     assert plan.linker_name == f"{_CLAN}.linker"
     assert plan.segment_names[-4:] == (
         f"{_CLAN}.final",
@@ -120,6 +122,42 @@ def test_visual_and_planned_swarm_has_one_bead_lead_and_ordered_dependencies() -
     # The independent planner waits only for the lead, never for publishing.
     assert directives[f"{_CLAN}.plan"].wait == [f"{_CLAN}.final"]
     assert directives[f"{_CLAN}.image"].wait == [f"{_CLAN}.final"]
+
+
+def _authored(segment: str) -> str:
+    """The segment without the fenced brief, which every consumer copies."""
+    return re.sub(r"(?ms)^(`{4,})text\n.*?^\1$", "", segment)
+
+
+@pytest.mark.parametrize(
+    ("block", "owner", "closer"),
+    [
+        ("#research_swarm", "final", "final"),
+        ("#research_swarm(linker=true)", "final", "linker"),
+        ("#research_swarm(plan=true)", "plan", "plan"),
+        ("#research_swarm(plan=true, linker=true)", "plan", "plan"),
+        ("#research_swarm(plan=true, image=true)", "plan", "plan"),
+    ],
+)
+def test_one_member_owns_the_bead_and_one_returns_it(
+    block: str, owner: str, closer: str
+) -> None:
+    plan = _compile(
+        block,
+        description="Deliver it with `sase bead return x` then `sase bead close x`.",
+    )
+    assert plan.lead_name == f"{_CLAN}.{owner}"
+    directives = _directives(plan)
+    assert [n for n, d in directives.items() if d.bead_id] == [plan.lead_name]
+    assert [n for n, d in directives.items() if d.clan_declared] == [plan.lead_name]
+    authored = {
+        name: _authored(segment)
+        for name, segment in zip(plan.segment_names, plan.segments, strict=True)
+    }
+    for command in (f"sase bead return {_TASK_ID}", f"sase bead close {_TASK_ID}"):
+        assert [n for n, text in authored.items() if command in text] == [
+            f"{_CLAN}.{closer}"
+        ]
 
 
 def test_framing_and_literal_brief_survive_every_prompt_consumer() -> None:

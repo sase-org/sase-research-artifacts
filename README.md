@@ -152,7 +152,9 @@ diagnostic rather than running someone else's command on your machine.
   by itself. An optional planning agent via `plan=true` reads the lead's registered
   report with `#research/plan` and proposes a plan through the human-reviewed plan gate;
   `plan_model` defaults to `@xlarge`. It waits only on the lead, never implies the linker,
-  and never delays publication. The planner is the only member that does not use the
+  and never delays publication. When `bead_id` binds a bead, the planner owns it instead
+  of the lead: an approved plan delivers the bead, and a published report never closes
+  it. The planner is the only member that does not use the
   swarm's `w=0.25` queue weight; it uses the default weight `1.0` because the plan gate
   can continue into a coder session. A provider that is hard-disabled drops its researcher even when requested; a
   soft-disabled provider still runs its researcher (soft disables never refuse

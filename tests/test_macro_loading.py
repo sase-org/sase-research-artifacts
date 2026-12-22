@@ -2819,31 +2819,61 @@ def test_research_swarm_bead_id_linker_keeps_lead_open() -> None:
     assert payloads[-1].bead_id is None
 
 
-def test_research_swarm_bead_id_plan_and_linker_register_once() -> None:
-    segments = _swarm_segments({"bead_id": "sase-1.2"}, linker=True, plan=True)
+def _assert_planner_owns_bead(segments: list[str], *, bead_id: str, clan: str) -> None:
+    """The planner is the only bound member, clan declarer, and returner."""
+    payloads = _plan_agent_payloads(segments)
+    owners = [_unit_owner(payload) for payload in payloads]
+    assert [
+        (owner, payload.bead_id)
+        for owner, payload in zip(owners, payloads, strict=True)
+        if payload.bead_id is not None
+    ] == [(f"{clan}.plan", bead_id)]
+    assert [
+        owner
+        for owner, payload in zip(owners, payloads, strict=True)
+        if payload.clan_declared
+    ] == [f"{clan}.plan"]
+    assert payloads[-1].clan_summary == f"[bold]RESEARCH TASK {bead_id}[/bold]"
+    assert all(payload.identity_force_reuse for payload in payloads)
+    assert "\n".join(segments).count("%clan(") == 1
+    *others, planner = segments
+    for segment in others:
+        assert "sase bead return" not in segment
+        assert "sase bead close" not in segment
+        assert "bead_action" not in segment
+    assert f"sase bead return {bead_id}" in planner
+    assert f"sase bead close {bead_id}" in planner
+
+
+@pytest.mark.parametrize("image", [False, True])
+def test_research_swarm_bead_id_plan_and_linker_leave_the_bead_to_the_planner(
+    image: bool,
+) -> None:
+    clan = "research.sase-1_2"
+    segments = _swarm_segments(
+        {"bead_id": "sase-1.2"}, linker=True, image=image, plan=True
+    )
+    _assert_planner_owns_bead(segments, bead_id="sase-1.2", clan=clan)
     final = next(
-        segment
-        for segment in segments
-        if "%id(!research.sase-1_2.final, bead=sase-1.2)" in segment
+        segment for segment in segments if f"%id(!final, clan={clan})" in segment
     )
     linker = next(
-        segment
-        for segment in segments
-        if "%id(!linker, clan=research.sase-1_2)" in segment
+        segment for segment in segments if f"%id(!linker, clan={clan})" in segment
     )
-    planner = next(
-        segment
-        for segment in segments
-        if "%id(!plan, clan=research.sase-1_2)" in segment
-    )
+    planner = segments[-1]
+    assert f"%id(!{clan}.plan, bead=sase-1.2)" in planner
+
+    # Both producers still register, and the lead names who reads its report.
     assert final.count("sase artifact create") == 1
-    assert "linker agent `research.sase-1_2.linker` and planning" in final
-    assert "sase bead return" not in final
-    assert "sase bead return sase-1.2" in linker
-    assert "sase bead return" not in planner
-    assert "sase bead close" not in planner
+    assert f"linker agent `{clan}.linker` and planning\n   agent `{clan}.plan`" in final
+    assert linker.count("sase artifact create") == 1
+    assert "**Write** `<YYYYMM>/<name>/<name>.md`" in linker
+    for producer in (final, linker):
+        assert "Bead delivery (`sase-1.2`, planner enabled)" in producer
+        assert f"`{clan}.plan` owns `sase-1.2`" in producer
+        assert "do NOT record a return on" in producer
     assert planner.count("%wait:") == 1
-    assert "%wait:research.sase-1_2.final" in planner
+    assert f"%wait:{clan}.final" in planner
 
 
 def test_research_swarm_bead_id_gemini_grok_image_matrix() -> None:
@@ -2885,16 +2915,56 @@ def test_research_swarm_bead_id_diagrams_and_audio_separately() -> None:
         assert _bead_return_argv(linker)[3] == "dev-7"
 
 
-def test_research_swarm_bead_id_plan_true_alone_closes_on_lead() -> None:
+def test_research_swarm_bead_id_plan_true_alone_binds_the_planner() -> None:
+    clan = "research.dev-7_2"
     segments = _swarm_segments({"bead_id": "dev-7.2"}, plan=True)
     assert len(segments) == 4
-    final = segments[-2]
-    planner = segments[-1]
-    assert "%id(!plan, clan=research.dev-7_2)" in planner
-    assert "sase bead return dev-7.2" in final
-    assert "sase bead return" not in planner
+    _assert_planner_owns_bead(segments, bead_id="dev-7.2", clan=clan)
+    final, planner = segments[-2:]
+    assert f"%id(!final, clan={clan})" in final
     assert "linker enabled" not in final
     assert final.count("sase artifact create") == 1
+    assert f"planning agent `{clan}.plan` can find it" in final
+    assert "bead return for" not in final
+    assert "sase artifact create" not in planner
+
+
+def test_research_swarm_planner_bead_delivery_covers_every_exit() -> None:
+    planner = _swarm_segments({"bead_id": "dev-7.2"}, plan=True)[-1]
+    # The delivery section follows the planning contract it refers to.
+    head, _, delivery = planner.partition("## Bead delivery (`dev-7.2`)")
+    assert head.rstrip().endswith("#research/plan")
+    assert 'keep `dev-7.2` open (`bead_action: "keep"`' in delivery
+    assert '`bead_action: "close"`. The approved coder inherits `dev-7.2`.' in delivery
+    assert "before it closes the child epic" in delivery
+    assert "`<report-label>` is the `research:` label of the lead's report" in delivery
+    assert "Never cite `<name>.md` unless it is the record you read" in delivery
+    assert "record no `done` return and leave `dev-7.2` open" in delivery
+
+    commands = [
+        shlex.split(command)
+        for command in re.findall(r"`(sase bead return [^`]*-o [^`]+)`", delivery)
+    ]
+    assert len(commands) == 2
+    tale, no_plan = commands
+    assert tale[-2:] == ["-e", "<report-label>"]
+    for argv in (tale, no_plan):
+        assert argv[:6] == ["sase", "bead", "return", "dev-7.2", "-o", "done"]
+        assert "--no-evidence" not in argv
+    assert [no_plan[i + 1] for i, part in enumerate(no_plan) if part == "-e"] == [
+        "<file:explicit:<id>>",
+        "<report-label>",
+    ]
+    # The no-plan return precedes its close.
+    assert delivery.index('`sase bead return dev-7.2 -o done -s "<the report') < (
+        delivery.index("sase bead close dev-7.2")
+    )
+
+
+def test_research_swarm_planner_without_a_bead_has_no_delivery_section() -> None:
+    for segment in _swarm_segments({}, linker=True, plan=True):
+        assert "Bead delivery" not in segment
+        assert "sase bead" not in segment
 
 
 def test_research_swarm_bead_id_model_overrides_and_framing() -> None:

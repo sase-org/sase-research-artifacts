@@ -297,17 +297,28 @@ recommendation, then hands off to `#research` to write it up.
 | `audio`                 | bool | `false`                                 | Opt into `<clan>.audio` (implies the linker)             |
 | `audio_model`           | model | `@audio`                                | Model for `<clan>.audio`                                 |
 | `audio_edition`         | `sase-research-artifacts@audio_edition` | `brief` | Narration edition for `<clan>.audio` (`brief` or `full`) |
-| `plan`                  | bool | `false`                                  | Opt into `<clan>.plan`, which proposes a plan for review and never implies the linker |
+| `plan`                  | bool | `false`                                  | Opt into `<clan>.plan`, which proposes a plan for review, never implies the linker, and owns `bead_id` when one is bound |
 | `plan_model`            | model | `@xlarge`                               | Model for `<clan>.plan`; supplying it alone does not launch the planner |
-| `bead_id`               | word | `null`                                  | Optional bound bead. When omitted, the clan stays `research.{@1}` and members use ordinary `%id` names with no forced reuse. When supplied, the clan is `research.<id>` with `.` replaced by `_`, peers use `%id(!<member>, clan=<clan>)`, and the lead uses `%id(!<clan>.final, bead=<id>)` |
+| `bead_id`               | word | `null`                                  | Optional bound bead. When omitted, the clan stays `research.{@1}` and members use ordinary `%id` names with no forced reuse. When supplied, the clan is `research.<id>` with `.` replaced by `_`, every other member uses `%id(!<member>, clan=<clan>)`, and one member binds the bead and declares the clan: `%id(!<clan>.final, bead=<id>)`, or `%id(!<clan>.plan, bead=<id>)` when `plan=true` |
 
 Quote `wait` when passing several comma-separated agents (`wait="a,b"`); an unquoted
 comma is parsed as a separate macro argument. `bead_id` is last so positional calls
 keep the same order. The clan summary names the swarm or the bound bead and never
-inlines the research prompt. With a bead, the lead registers the canonical report,
-records `file:explicit:` and `research:` evidence, and closes only that bead; with a
-linker, the lead keeps the bead open and only the linker publishes, returns, and
-closes.
+inlines the research prompt.
+
+Exactly one member owns a bound bead, and only its delivery path returns and closes it:
+
+| Swarm                       | Bound member | Who returns and closes the bead                                              |
+| --------------------------- | ------------ | ---------------------------------------------------------------------------- |
+| no planner, no linker       | `.final`     | `.final`, after it registers `<name>.md`                                     |
+| no planner, linker          | `.final`     | `.linker`, after it publishes and registers `<name>.md`                      |
+| planner, any linker setting | `.plan`      | the approved tale's coder, the epic's land agent, or `.plan` when it proposes no plan |
+
+A return that delivers a report cites its `file:explicit:` ref and `research:` label.
+With a planner, the lead and linker still write, publish, and register their reports,
+but neither touches the bead, so a published report never closes a task whose plan is
+still open. If the report recommends not building, the planner records a `done` return
+that cites the report, then closes the bead.
 
 A three-agent macro swarm by default (codex + claude researchers plus the lead), up
 to ten launched agents (five researchers, the lead, the image agent, the linker
@@ -395,7 +406,8 @@ for example `gemini_model=agy/gemini-4-hydrogen-xhigh`.
    reports, does further research, and writes a consolidated report merging every
    perspective. Individual researcher reports move to `<name>__<short>.md` under
    `<name>/`, preserving each report's existing suffix; the consolidated report is
-   `<name>/<name>.md`. Carries the clan's tribe/summary declaration.
+   `<name>/<name>.md`. Carries the clan's tribe/summary declaration, except when
+   `bead_id` and `plan=true` move it to the planner.
 7. **`<clan>.image`** -- optional; runs when `image=true` or `diagrams=true`.
    Waits on and forks from the lead's segment. Runs `#research/image` when
    `image=true` and/or `#research/diagrams` when diagrams are enabled (after the
@@ -427,13 +439,18 @@ for example `gemini_model=agy/gemini-4-hydrogen-xhigh`.
     the recommendation against the target repository, and proposes a plan for human
     review. Its queue uses the default weight 1.0. It never implies or delays the
     image, audio, or linker agents, and publication does not wait for plan review.
+    With `bead_id`, it carries the clan's tribe/summary declaration and the bead
+    binding instead of the lead, so an approved epic nests under that bead and an
+    approved tale's coder inherits it.
 
 The handoff contract: the lead writes `<name>__final.md` (instead of `<name>.md`) when
 the linker runs and registers its report whenever the linker or planner runs. The
 "Do not create `<name>/<name>.md`" instruction applies only when the linker runs. The
 linker derives its output directory from the registered label rather than the current
 date. It is an editor, not a researcher: it must not add claims or sources, and it
-leaves the lead's report as written when it disagrees with it.
+leaves the lead's report as written when it disagrees with it. With `bead_id` and
+`plan=true`, registering a report is the end of the lead's and the linker's work: the
+planner owns the bead from there.
 
 Execution matrix (default researchers cdx + cld). `diagrams` follows `image` when
 omitted:
