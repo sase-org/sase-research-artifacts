@@ -76,12 +76,16 @@ The provider template supplies `description`, `filters` (`sidecars: [research]`,
 "!20*/*__*.md", "!20*/*/*__*.md", "!20*/**/*_assets/**"]` (plus generated-companion
 vetoes; the asset-folder veto drops swarm and solo `_assets` trees, and the capture
 command decides `<name>/<name>.md` vs other topic-dir notes), `agent_name_globs:
-["!research.*.cdx", "!research.*.cld", "!research.*.grk", "!research.*.mus",
-"!research.*.gem"]`,
+["!*.cdx", "!*.cld", "!*.grk", "!*.mus", "!*.gem"]`,
 `ops: [ADD]`), and `timeout: 120s`. `command` is deliberately absent from the template
 and listed as `required`: the policy is portable, but the executable is local to your
 machine. Omitting `command` fails soft with a diagnostic naming the missing field rather
 than running an unset command.
+
+The agent veto covers the researchers of every `#research_swarm`, whether its clan is
+named after a bead (`dev-7.2.cld`), has a bare auto name (`km.cld`), or predates both
+(`research.2u.cld`). It goes by the last part of the name alone, so an agent you name
+`foo.cld` yourself gets no Highlights PDF either.
 
 The producer restriction keeps committed-file routes and finalizer repair while
 skipping artifact-copy dispatch. Artifact dispatch executes against durable

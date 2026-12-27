@@ -255,11 +255,11 @@ def test_research_highlights_use_resolves_with_local_command(
         "!20*/**/*.pdf.md",
     )
     assert hook.filters.agent_name_globs == (
-        "!research.*.cdx",
-        "!research.*.cld",
-        "!research.*.grk",
-        "!research.*.mus",
-        "!research.*.gem",
+        "!*.cdx",
+        "!*.cld",
+        "!*.grk",
+        "!*.mus",
+        "!*.gem",
     )
     assert hook.filters.ops == ("ADD",)
 

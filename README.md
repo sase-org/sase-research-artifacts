@@ -84,14 +84,16 @@ queue. Restricted to the `research` sidecar, producers `commit`, `sdd`, and
 companions, and `!20*/**/*_assets/**` so swarm and solo `_assets` folders never fire
 the hook. Distinguishing canonical `<name>/<name>.md` from other topic-dir notes is the
 local capture command's job. Also excludes agents matching
-`research.*.{cdx,cld,grk,mus,gem}` (the swarm's own researchers) plus
+`*.{cdx,cld,grk,mus,gem}` (the swarm's own researchers) plus
 `__cdx`/`__cld`/`__grk`/`__mus`/`__gem` draft files, both where each researcher commits
 them at the month-dir root (`<YYYYMM>/<stem>__<suffix>.md`) and after the lead agent
 moves them into `<YYYYMM>/<name>/` -- a Highlights PDF is only wanted for the
 consolidated report, not each researcher's draft.
 `__final.md` intermediates are excluded by the same draft glob, so only the linker's
 `<name>.md` gets a PDF. The agent veto intentionally never lists `final`: the lead
-agent publishes `<name>.md` itself on swarms without the linker.
+agent publishes `<name>.md` itself on swarms without the linker. A swarm's clan is named
+after its bead or gets a bare auto name, so the veto goes by the suffix alone: an agent
+you name `foo.cld` yourself gets no Highlights PDF either.
 Artifact-copy events are deliberately excluded because detached artifact execution uses
 durable content-addressed paths whose basenames may include digest suffixes. A renderer
 that names output after the input basename would otherwise see those suffixes.

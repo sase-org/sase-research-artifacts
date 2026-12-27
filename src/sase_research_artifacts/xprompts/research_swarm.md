@@ -160,11 +160,12 @@ input:
     type: word
     default: null
     description:
-      Optional bead bound to this swarm. When supplied, member names are force-reused
-      under `research.<id>` with dots replaced by underscores, and exactly one member is
-      associated with the original id. Without a planner that is the lead, and the agent
-      that publishes the canonical report returns and closes the bead. With `plan=true`
-      it is the planner, and neither the lead nor the linker returns or closes it.
+      Optional bead bound to this swarm. When supplied, the members are named under the
+      bead's own ID (`<bead-id>.cdx`, `<bead-id>.final`), those names are force-reused,
+      and exactly one member binds the bead. Without a planner that is the lead, and the
+      agent that publishes the canonical report returns and closes the bead. With
+      `plan=true` it is the planner, and neither the lead nor the linker returns or
+      closes it. When omitted, the swarm gets a bare auto name such as `km`.
 task_dispatch:
   prompt_input: prompt
   bead_input: bead_id
@@ -201,7 +202,7 @@ macros:
 {%- set run_diagrams = image if diagrams is none else diagrams -%}
 {%- set run_visual = image or run_diagrams -%}
 {%- set run_linker = linker or run_visual or audio -%}
-{%- set clan = ("research." ~ (bead_id | replace(".", "_"))) if bead_id else "research.{@1}" -%}
+{%- set clan = bead_id if bead_id else "{@1}" -%}
 {%- set reuse = "!" if bead_id else "" -%}
 {%- set lead_report = "<name>__final.md" if run_linker else "<name>.md" -%}
 {%- set drafts = [] -%}

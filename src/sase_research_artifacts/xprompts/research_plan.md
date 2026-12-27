@@ -8,8 +8,8 @@ Use this companion in either mode:
 1. **Explicit report:** when the request includes one `@research:` reference, use exactly
    that report.
 2. **Waited lead:** when launched with `%wait:` on a research lead, choose from the
-   registered report records below. This supports both the swarm's `research.<id>.plan`
-   segment and a standalone `%w:research.<id>.final #research/plan %m:@xlarge` follow-up.
+   registered report records below. This supports both the swarm's `<clan>.plan` segment
+   and a standalone `%w:<clan>.final #research/plan %m:@xlarge` follow-up.
 
 Registered research report records from waited agents:
 
@@ -21,7 +21,7 @@ Follow this contract:
 
 1. **Find exactly one report.** An explicit `@research:` reference takes precedence and
    must identify the only report you use. Otherwise, select a record from the awaited
-   lead `research.<id>.final` whose label is `research:<YYYYMM>/<name>/<name>__final.md`;
+   lead `<clan>.final` whose label is `research:<YYYYMM>/<name>/<name>__final.md`;
    this is the lead's source even if a linker publishes `<name>.md` while you work. If
    there is no `__final.md`, select a lead record labeled
    `research:<YYYYMM>/<name>/<name>.md` for a swarm without a linker. Ignore researcher

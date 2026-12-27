@@ -90,7 +90,7 @@ report says.
 
 ```yaml
 source: research:<YYYYMM>/<name>/<name>__final.md
-producer: research.<N>.image
+producer: <clan>.image
 check: "mmdc 12.0.0 with the PDF-mirroring config rendered 1 of 1 Mermaid diagrams"
 ```
 
@@ -240,7 +240,7 @@ explicit report reference:
 Or wait on a swarm lead, including when the report name is not known yet:
 
 ```text
-%w:research.7r.final #research/plan %m:@xlarge
+%w:km.final #research/plan %m:@xlarge
 ```
 
 The macro reads exactly one report with `sase artifact read`, checks the recommendation
@@ -299,7 +299,7 @@ recommendation, then hands off to `#research` to write it up.
 | `audio_edition`         | `sase-research-artifacts@audio_edition` | `brief` | Narration edition for `<clan>.audio` (`brief` or `full`) |
 | `plan`                  | bool | `false`                                  | Opt into `<clan>.plan`, which proposes a plan for review, never implies the linker, and owns `bead_id` when one is bound |
 | `plan_model`            | model | `@xlarge`                               | Model for `<clan>.plan`; supplying it alone does not launch the planner |
-| `bead_id`               | word | `null`                                  | Optional bound bead. When omitted, the clan stays `research.{@1}` and members use ordinary `%id` names with no forced reuse. When supplied, the clan is `research.<id>` with `.` replaced by `_`, every other member uses `%id(!<member>, clan=<clan>)`, and one member binds the bead and declares the clan: `%id(!<clan>.final, bead=<id>)`, or `%id(!<clan>.plan, bead=<id>)` when `plan=true` |
+| `bead_id`               | word | `null`                                  | Optional bound bead. When omitted, the clan is `{@1}`, a bare auto name such as `km`, and members use ordinary `%id` names with no forced reuse. When supplied, the clan is the bead ID itself, dots included (`dev-7.2`), every other member uses `%id(!<member>, clan=<clan>)`, and one member binds the bead and declares the clan: `%id(!<clan>.final, bead=<id>)`, or `%id(!<clan>.plan, bead=<id>)` when `plan=true` |
 
 Quote `wait` when passing several comma-separated agents (`wait="a,b"`); an unquoted
 comma is parsed as a separate macro argument. `bead_id` is last so positional calls
@@ -536,17 +536,18 @@ artifact, so the linker publishes without a card or `audio:` frontmatter and
 says so (never "audio pending"). A *crashed* audio agent parks the linker
 exactly like a crashed image agent: named waits release only on completion
 (SASE posts a "Wait dependency can never self-resolve" notification). Rerun
-the named `research.<N>.audio` agent or kill the parked linker.
+the named `<clan>.audio` agent or kill the parked linker.
 `<name>__final.md` stays in the repo either way. If the image agent completes
 without producing a PNG, the linker publishes without it and says so.
 
 The audio agent's `sase var set audio` is keyed in the linker's `agents`
-namespace by the producer's stable name: a clan member such as
-`%id(audio, clan=research.{@1})` is `research.<n>.audio` (the concrete dotted
-name), while a keyed template such as `%id:build-@` is the template base
-(`build`, not `build-0`). The linker therefore iterates every `agents` entry
-that carries an `audio` variable rather than hard-coding a key. A
-`/sase_monitor` handoff inside the audio agent keeps `%wait:research.{@1}.audio`
+namespace by the producer's stable name. For a swarm member that is always the
+concrete name, `dev-7.2.audio` or `km.audio`: SASE replaces the keyed marker in
+`%id(audio, clan={@1})` before any member starts. Only an unkeyed template such
+as `%id:build-@` is keyed by its template base (`build`, not `build-0`). The
+linker iterates every `agents` entry that carries an `audio` variable rather
+than hard-coding a key. A
+`/sase_monitor` handoff inside the audio agent keeps `%wait:{@1}.audio`
 unresolved until the follow-up turn settles (`resolve_wait_dependency` goes
 through the clan/session container). The follow-up's `sase var set audio`
 writes the same artifacts dir the linker later reads via
@@ -558,7 +559,7 @@ or `uvx sase-listen ls <episode_id> --json`).
 Setting `image_model` to a single model gives up the `@image` alias's fallback chain
 across providers.
 
-Each researcher is told the other researchers' agent IDs (`` `research.{@1}.<short>` ``)
+Each researcher is told the other researchers' agent IDs (`` `<clan>.<short>` ``)
 and the `__<short>.md` suffix its report filename will end with, and is explicitly
 instructed not to seek out or read a peer's report, or its findings indirectly via the
 peer's chat transcript, for the duration of the current swarm. With no peers, the

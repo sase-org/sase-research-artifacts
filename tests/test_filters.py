@@ -154,17 +154,31 @@ def test_file_hook_filters_restrict_to_committed_routes() -> None:
     assert filters["sidecars"] == ["research"]
     assert filters["ops"] == ["ADD"]
     assert filters["agent_name_globs"] == [
-        "!research.*.cdx",
-        "!research.*.cld",
-        "!research.*.grk",
-        "!research.*.mus",
-        "!research.*.gem",
+        "!*.cdx",
+        "!*.cld",
+        "!*.grk",
+        "!*.mus",
+        "!*.gem",
     ]
 
 
 @pytest.mark.parametrize(
     ("agent_name", "expected"),
     [
+        # Named after a bead, dots included.
+        ("dev-7.2.cdx", False),
+        ("dev-7.2.cld", False),
+        ("dev-7.2.grk", False),
+        ("dev-7.2.mus", False),
+        ("dev-7.2.gem", False),
+        ("dev-7.2.final", True),
+        ("dev-7.2.linker", True),
+        # A bare auto name.
+        ("km.cdx", False),
+        ("km.gem", False),
+        ("km.final", True),
+        ("km.linker", True),
+        # The names that swarms had before.
         ("research.26.cdx", False),
         ("research.26.cld", False),
         ("research.26.grk", False),
@@ -172,7 +186,12 @@ def test_file_hook_filters_restrict_to_committed_routes() -> None:
         ("research.26.gem", False),
         ("research.26.final", True),
         ("research.26.linker", True),
-        ("foo.cld", True),
+        # Accepted cost: the suffix decides, so a hand-picked name is covered too.
+        ("foo.cld", False),
+        # Only a whole last part counts, and an unknown author passes.
+        ("cld", True),
+        ("foo-cld", True),
+        ("dev-7.2.1", True),
         (None, True),
     ],
 )

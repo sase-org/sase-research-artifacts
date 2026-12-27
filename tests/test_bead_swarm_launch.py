@@ -34,7 +34,8 @@ from sase.project_tags.catalog import (  # noqa: E402
 )
 
 _TASK_ID = "dev-7.2"
-_CLAN = "research.dev-7_2"
+#: A bound swarm is named after its bead, dots included.
+_CLAN = _TASK_ID
 
 
 def _require_binding() -> None:

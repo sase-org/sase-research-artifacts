@@ -54,9 +54,11 @@ _COMPANION_MARKDOWN_EXCLUDE_GLOBS = [
     "!20*/**/*.pdf.md",
 ]
 # Agent-name suffixes of the research swarm's per-researcher agents
-# (``research.<N>.<suffix>``), in swarm segment order. Commits *by those agents* get
-# no Highlights PDF. This must never include ``final``: the lead agent
-# ``research.<N>.final`` publishes ``<name>.md`` on swarms without the linker.
+# (``<clan>.<suffix>``), in swarm segment order. Commits *by those agents* get no
+# Highlights PDF. The clan is a bead ID, a bare auto name, or an older
+# ``research.<N>``, so the veto matches the suffix under any clan. It therefore also
+# covers an agent someone names ``foo.cld`` by hand. This must never include ``final``:
+# the lead agent ``<clan>.final`` publishes ``<name>.md`` on swarms without the linker.
 _SWARM_RESEARCHER_AGENT_SUFFIXES = ("cdx", "cld", "grk", "mus", "gem")
 _RESEARCH_INVENTORY_GLOBS = [
     "20*/**/*.md",
@@ -134,7 +136,7 @@ RESEARCH_HIGHLIGHTS_HOOK_SPEC: Mapping[str, Any] = {
                 *_COMPANION_MARKDOWN_EXCLUDE_GLOBS,
             ],
             "agent_name_globs": [
-                f"!research.*.{suffix}" for suffix in _SWARM_RESEARCHER_AGENT_SUFFIXES
+                f"!*.{suffix}" for suffix in _SWARM_RESEARCHER_AGENT_SUFFIXES
             ],
             "ops": ["ADD"],
         },
