@@ -28,9 +28,8 @@ input:
     default: null
     description:
       Optional positive-integer `%queue` capacity budget applied to every swarm member.
-      If null, every segment authors the default `1.5x` multiplier (1.5 times this
-      machine's effective `max_running_agents` budget). When supplied, it replaces
-      the multiplier with an absolute budget.
+      If null, members author no budget and use this machine's effective
+      `max_running_agents` limit.
   - name: codex
     type: bool
     default: true
@@ -176,15 +175,11 @@ task_dispatch:
   linker_args: [linker, image, diagrams, audio]
 macros:
   _queue:
-    description: Runner-queue admission shared by every swarm member.
-    content: |-
-      %q({% if runners is not none %}{{ runners }}{% else %}1.5x{% endif %}, w=0.25{% if priority is not none %}, priority={{ priority }}{% endif %})
-  _plan_queue:
     description:
-      Planner admission uses the default weight 1.0 because weight is inherited through
-      plan review and into the coder session that may follow.
+      Runner-queue admission shared by every swarm member. Empty unless `runners` or
+      `priority` is given, so a member otherwise uses SASE's default weight and limit.
     content: |-
-      %q({% if runners is not none %}{{ runners }}{% else %}1.5x{% endif %}{% if priority is not none %}, priority={{ priority }}{% endif %})
+      {% if runners is not none or priority is not none %}%q({% if runners is not none %}{{ runners }}{% if priority is not none %}, {% endif %}{% endif %}{% if priority is not none %}priority={{ priority }}{% endif %}){% endif %}
   _report_records:
     description:
       Launch-time list of the research reports registered by the awaited agents.
@@ -753,7 +748,7 @@ printed `file:explicit:<id>` reference):
 ---
 
 %if(should_run={{ plan }}) {% if bead_id %}%clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH TASK {{ bead_id }}[/bold]]]) %id(!{{ clan }}.plan, bead={{ bead_id }}){% else %}%id({{ reuse }}plan, clan={{ clan }}){% endif %} %m:{{ plan_model }}
-%wait:{{ clan }}.final #_plan_queue
+%wait:{{ clan }}.final #_queue
 
 You are the planning agent for a research swarm. The request below was the swarm's
 research brief; the lead researcher, `{{ clan }}.final`, has already answered it.

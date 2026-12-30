@@ -163,17 +163,14 @@ diagnostic rather than running someone else's command on your machine.
   `plan_model` defaults to `@xlarge`. It waits only on the lead, never implies the linker,
   and never delays publication. When `bead_id` binds a bead, the planner owns it instead
   of the lead: an approved plan delivers the bead, and a published report never closes
-  it. The planner is the only member that does not use the
-  swarm's `w=0.25` queue weight; it uses the default weight `1.0` because the plan gate
-  can continue into a coder session. A provider that is hard-disabled drops its researcher even when requested; a
+  it. A provider that is hard-disabled drops its researcher even when requested; a
   soft-disabled provider still runs its researcher (soft disables never refuse
   explicit model launches). Optional `wait` names agent(s) researchers should wait on
-  before starting; quote the value when listing several (`wait="a,b"`). Research, lead,
-  image, linker, and audio segments author `%q(1.5x, w=0.25)` by default: a `0.25` weight against a capacity
-  budget of 1.5 times this machine's effective `max_running_agents` budget.
+  before starting; quote the value when listing several (`wait="a,b"`). By default no
+  segment authors a `%q` directive: each agent has SASE's default weight of `1.0` and
+  waits for room under this machine's effective `max_running_agents` limit.
   `runners` is an optional positive-integer capacity budget with no default; when
-  supplied, it replaces the `1.5x` multiplier with an absolute budget on every
-  launched agent. SASE rejects an authored budget of `0`. Optional
+  supplied, it replaces that limit for every launched agent. SASE rejects an authored budget of `0`. Optional
   `priority` is an integer with no default override: a supplied value applies to every
   launched agent (lower values start first); omission uses SASE's implicit queue
   priority. Optional `codex_model`, `claude_model`, `grok_model`, `muse_model`,

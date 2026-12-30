@@ -276,7 +276,7 @@ recommendation, then hands off to `#research` to write it up.
 | `prompt`                | text | required                                | Research topic or question for the swarm to investigate  |
 | `wait`                  | word | `null`                                  | Optional agent(s) to wait for before the swarm starts    |
 | `priority`              | int  | `null`                                  | Optional integer queue priority for every launched agent |
-| `runners`               | int  | `null`                                  | Optional positive-integer capacity budget replacing `1.5x` |
+| `runners`               | int  | `null`                                  | Optional positive-integer capacity budget for every agent |
 | `codex`                 | bool | `true`                                  | Request the codex researcher                             |
 | `claude`                | bool | `true`                                  | Request the claude researcher                            |
 | `grok`                  | bool | `false`                                 | Request the grok researcher                              |
@@ -335,16 +335,15 @@ agent: it runs inside the image segment. `plan=true` adds one planning agent to 
 combination, without implying the linker or changing the lead's output file.
 Optional `wait` gates only the researchers. Optional `priority`
 applies to every launched agent when supplied (lower values start first); omission uses
-SASE's implicit queue priority. Every non-planner segment authors
-`%q(1.5x, w=0.25)`, so each member's capacity budget is 1.5 times this machine's effective
-`max_running_agents` budget (7.5 capacity units when the effective budget is 5).
-The image opt-in and the linker opt-in author the same directive on their segments.
-`runners` has no default; when supplied, it replaces the `1.5x` multiplier with an
-absolute budget `N` on every segment without changing the `0.25` weight. `N` must be
-a positive integer (`1` is the smallest valid budget; four quarter-weight members fit
-in it, while all five researchers plus the lead -- six quarter-weight members --
-need a budget of at least 2 to run concurrently). Explicit `runners=0` still renders
-as `%q(0, w=0.25)` on every launched segment, and SASE rejects that authored value at launch.
+SASE's implicit queue priority. With neither `priority` nor `runners`, no segment authors a `%q` directive: each member
+has SASE's default weight of 1.0 and waits for room under this machine's effective
+`max_running_agents` limit. `runners` has no default; when supplied, every segment
+authors `%q(N)`, and the budget `N` replaces that limit for each member. `N` must be a
+positive integer. A member starts only while the load already running plus its own unit
+fits in `N`, so `runners=1` runs the swarm one member at a time on an otherwise idle
+machine, and five researchers need a budget of at least 5 to run together. Explicit
+`runners=0` still renders as `%q(0)` on every launched segment, and SASE rejects that
+authored value at launch.
 The ten model inputs can be supplied independently, for example
 `#research_swarm(codex_model=@codex, claude_model=@opus, lead_model=@xlarge): ...`.
 Omitting them preserves the defaults below. The lead chooses and checks the report's own visuals under any flag combination
@@ -372,9 +371,8 @@ The opt-in planner uses `plan_model` (default `@xlarge`), for example
 does not launch it. The planner waits only on the lead, reads its registered report
 through `#research/plan`, and proposes a plan through the normal human-reviewed plan
 gate. It runs beside the image, audio, and linker agents; publication never waits for
-plan review. It uses its own queue line at the default weight 1.0 because queue weight
-is inherited through plan review and any later coder session; the other swarm members
-continue to use weight 0.25.
+plan review. It queues like every other member. SASE's `queue.role_weights.coder`
+setting, when set, gives the coder of an approved plan its own weight.
 The `muse-spark-1.3-contributor` default carries SASE's `warn` model advisory
 ("trains on your data"), which is part of why `muse` defaults off. SASE's `agy`
 adapter rejects explicit `@effort` suffixes, so the `gemini_model` default carries
@@ -450,7 +448,7 @@ for example `gemini_model=agy/gemini-4-hydrogen-xhigh`.
 10. **`<clan>.plan`** -- optional; when `plan=true`, waits only on the lead and runs
     `#research/plan` in a fresh agent. It reads the lead's registered report, verifies
     the recommendation against the target repository, and proposes a plan for human
-    review. Its queue uses the default weight 1.0. It never implies or delays the
+    review. It never implies or delays the
     image, audio, or linker agents, and publication does not wait for plan review.
     With `bead_id`, it carries the clan's tribe/summary declaration and the bead
     binding instead of the lead, so an approved epic nests under that bead and an

@@ -84,7 +84,6 @@ assert "#E8F1FB" in expanded_skill
 research_swarm = macros["research_swarm"]
 assert set(research_swarm.local_macros) == {
     "_queue",
-    "_plan_queue",
     "_report_records",
 }
 assert "default: 16" not in research_swarm.content
@@ -112,14 +111,16 @@ def assert_segments(named_args, *, runners=None, priority=None, image=False):
     segments = split_segments_protecting_fences(body)
     run_visual = image or named_args.get("diagrams") == "true"
     assert len(segments) == (5 if run_visual else 3), segments
+    fields = [str(runners)] if runners is not None else []
+    if priority is not None:
+        fields.append(f"priority={priority}")
+    marker = f"%q({', '.join(fields)})" if fields else None
     for segment in segments:
-        assert segment.count("%q(") == 1
+        assert segment.count("%q(") == (marker is not None)
         assert "runners=" not in segment
         assert "capacity=" not in segment
-        if runners is None:
-            assert "%q(1.5x, w=0.25" in segment
-        else:
-            assert f"%q({runners}, w=0.25" in segment
+        if marker is not None:
+            assert marker in segment
 
     if runners == 0:
         try:
@@ -131,16 +132,11 @@ def assert_segments(named_args, *, runners=None, priority=None, image=False):
         return
 
     for directives in agent_payloads_for_segments(segments):
-        assert directives.queue_weight == 0.25
-        assert directives.queue_weight_explicit is True
-        if runners is None:
-            assert directives.queue_capacity is None
-            assert directives.queue_capacity_multiplier == 1.5
-            assert directives.wait_runners is None
-        else:
-            assert directives.queue_capacity == runners
-            assert directives.queue_capacity_multiplier is None
-            assert directives.wait_runners == runners
+        assert directives.queue_weight is None
+        assert directives.queue_weight_explicit is False
+        assert directives.queue_capacity == runners
+        assert directives.queue_capacity_multiplier is None
+        assert directives.wait_runners == runners
         assert directives.wait_priority == priority
 
 

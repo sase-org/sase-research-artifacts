@@ -206,7 +206,7 @@ jobs:
           )
           assert installed_core in plugin_core.specifier
           PY
-      - name: Smoke weighted research swarm on published floors
+      - name: Smoke research swarm queueing on published floors
         run: |
           SASE_HOME="$(mktemp -d)" /tmp/smoke-minimum-venv/bin/python -I tests/wheel_smoke.py
       - name: Refuse older published SASE
