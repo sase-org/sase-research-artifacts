@@ -9,6 +9,7 @@ import json
 import re
 import shlex
 import shutil
+import textwrap
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -224,6 +225,8 @@ def test_all_eight_research_macros_load() -> None:
 
 
 def test_research_plan_macro_contract_loads() -> None:
+    import yaml
+
     plan = _research_macros()["research/plan"]
     content = plan.content
 
@@ -238,7 +241,28 @@ def test_research_plan_macro_contract_loads() -> None:
     assert "overrides the `#plan` instruction" in content
     assert "defaults to not" in content and "making the change" in content
     assert "/sase_memory_write" in content
+    match = re.search(r"```yaml\n(.*?)\n[ \t]*```", content, re.DOTALL)
+    assert match is not None
+    snippet = textwrap.dedent(match.group(1))
+    snippet = snippet.replace(
+        "<research label>", "research:202612/topic/topic__final.md"
+    ).replace(
+        "<what this plan takes from the report>",
+        "Sets the takeover rules and the two refusals",
+    )
+    assert yaml.safe_load(snippet) == {
+        "research": [
+            {
+                "ref": "research:202612/topic/topic__final.md",
+                "why": "Sets the takeover rules and the two refusals",
+            }
+        ]
+    }
+    assert "Sets the takeover rules and the two refusals" in content
+    assert "Lead research report" in content
+    assert "research-inert-field" in content
     assert "relation: derives-from" in content
+    assert "Never use both" in content
     assert "optional lineage" in content
     assert "for any reason" in content
     assert "cutover or other link-store error" in content
@@ -1128,13 +1152,12 @@ def test_research_swarm_dependency_graph_preserved() -> None:
     assert _WAIT_ARTIFACTS_LOOP in xp.local_macros["_report_records"].content
 
 
-def test_research_swarm_lead_mentions_artifact_read_derivation() -> None:
-    *_, final = _swarm_segments({})
+def test_research_swarm_lead_and_linker_omit_false_link_derivation_claim() -> None:
+    *_, final, linker = _swarm_segments({}, linker=True)
 
-    assert (
-        "SASE derives your plan's links from the artifacts you read this turn; use\n"
-        "`sase artifact read` for context you actually used."
-    ) in final
+    for segment in (final, linker):
+        assert "SASE derives your plan's links" not in segment
+        assert "Use `sase artifact read` for context you actually used." in segment
 
 
 def test_research_swarm_wait_argument_gates_researchers_only() -> None:
@@ -2835,6 +2858,7 @@ def test_research_swarm_omitted_bead_id_keeps_placeholder_clan() -> None:
     assert "some topic" in final.split("%clan", 1)[1].split("\n", 1)[0]
     assert "RESEARCH SWARM" not in final
     assert "sase artifact create" not in final
+    assert "sase artifact link add" not in final
     assert "Bead delivery" not in final
     assert "sase bead return" not in final
     payloads = _plan_agent_payloads(segments)
@@ -3051,6 +3075,33 @@ def test_research_swarm_planner_without_a_bead_has_no_delivery_section() -> None
     for segment in _swarm_segments({}, linker=True, plan=True):
         assert "Bead delivery" not in segment
         assert "sase bead" not in segment
+        assert "sase artifact link add" not in segment
+
+
+@pytest.mark.parametrize(
+    ("linker", "plan"),
+    [(False, False), (True, False), (False, True), (True, True)],
+)
+def test_research_swarm_lead_links_report_to_bead_when_bound(
+    linker: bool, plan: bool
+) -> None:
+    bead_id = "dev-7.2"
+    segments = _swarm_segments({"bead_id": bead_id}, linker=linker, plan=plan)
+    lead = next(
+        segment for segment in segments if "You are the lead researcher" in segment
+    )
+    others = [segment for segment in segments if segment is not lead]
+    expected_cmd = (
+        f"sase artifact link add bead:{bead_id} derives-from "
+        'research:<repo-relative-report-path> "<what the work takes from it>"'
+    )
+    assert expected_cmd in lead
+    assert lead.index("sase artifact create") < lead.index(expected_cmd)
+    assert "Sets the takeover rules and the two refusals" in lead
+    assert "Lead research report" in lead
+    assert "do not fail the task" in lead
+    for segment in others:
+        assert "sase artifact link add" not in segment
 
 
 def test_research_swarm_bead_id_model_overrides_and_framing() -> None:

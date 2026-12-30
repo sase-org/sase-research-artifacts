@@ -56,14 +56,26 @@ Follow this contract:
 7. **Own the split.** Choose the plan tier, phases, and sizes. Treat the report's
    phasing as input. If it sequences several epics, plan the first independently
    landable one and list the rest as follow-ups.
-8. **Lineage.** Add a plan `links:` entry
-   `{ref: <research label>, relation: derives-from, description: <why this report informs the plan>}`.
-   The link is optional lineage. If `sase plan propose` fails because of the `links:`
-   entry or the artifact-link store for any reason, such as an unresolvable label or a
-   cutover or other link-store error, delete the `links:` entry, name the report's
-   `research:` label in the plan body instead, revalidate, and propose again. The
-   audited read already records a `read` link. Never run, or offer the user,
-   artifact-link repair or migration commands such as
+8. **Lineage.** Add a plan `research:` frontmatter entry:
+
+   ```yaml
+   research:
+     - ref: <research label>
+       why: <what this plan takes from the report>
+   ```
+
+   `why` says what this plan takes from the report:
+   "Sets the takeover rules and the two refusals" is a good reason;
+   "Lead research report" is not. If `sase plan validate` prints `research-inert-field`,
+   this SASE is older, so replace `research:` with a `links:` entry
+   `{ref: <research label>, relation: derives-from, description: <what this plan takes from the report>}`
+   instead. Never use both `research:` and `links:` for the same report. The entry is
+   optional lineage. If `sase plan propose` still refuses the entry or the
+   artifact-link store fails for any reason, such as an unresolvable label or a
+   cutover or other link-store error, remove the entry, name the report's `research:`
+   label in the plan body instead (unless the refusal says the report is private),
+   revalidate, and propose again. The audited read already records a `read` link.
+   Never run, or offer the user, artifact-link repair or migration commands such as
    `sase artifact link import-indexes`.
 9. **Propose the plan.** Follow `/sase_plan`: validate it and run `sase plan propose`.
    On **Staged**, finish through `/sase_final`. Never wait on, poll, or reread the

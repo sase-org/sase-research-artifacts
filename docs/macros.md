@@ -245,11 +245,14 @@ Or wait on a swarm lead, including when the report name is not known yet:
 
 The macro reads exactly one report with `sase artifact read`, checks the recommendation
 against the target repository, turns open questions into plan decisions, and adds a
-`derives-from` link to the report. The link is optional lineage: it drops the link
-rather than block the plan when proposal refuses it, naming the report's `research:`
-label in the plan body instead. If the report recommends not building, it ends with
-an explanation and proposes no plan. `#research_swarm(plan=true)` launches this same
-companion after its lead finishes.
+`research:` frontmatter entry (`ref` and `why`, saying what the plan takes from the
+report). If an older SASE prints `research-inert-field`, it falls back to a `links:`
+`derives-from` entry instead, and never uses both. The entry is optional lineage: it
+removes the entry rather than block the plan when proposal still refuses it, naming the
+report's `research:` label in the plan body instead (unless the refusal says the report
+is private). If the report recommends not building, it ends with an explanation and
+proposes no plan. `#research_swarm(plan=true)` launches this same companion after its
+lead finishes.
 
 ## `#research/more` -- Extend Existing Research
 
@@ -315,10 +318,13 @@ Exactly one member owns a bound bead, and only its delivery path returns and clo
 | planner, any linker setting | `.plan`      | the approved tale's coder, the epic's land agent, or `.plan` when it proposes no plan |
 
 A return that delivers a report cites its `file:explicit:` ref and `research:` label.
-With a planner, the lead and linker still write, publish, and register their reports,
-but neither touches the bead, so a published report never closes a task whose plan is
-still open. If the report recommends not building, the planner records a `done` return
-that cites the report, then closes the bead.
+Whenever `bead_id` is supplied, the lead also links its registered report to the bead
+with `sase artifact link add bead:<bead_id> derives-from research:<path> "<why>"`
+(reporting any failure without failing its task); the planner cites that same path, so
+the bead shows one entry. With a planner, the lead and linker still write, publish, and
+register their reports, and neither returns or closes the bead, so a published report
+never closes a task whose plan is still open. If the report recommends not building,
+the planner records a `done` return that cites the report, then closes the bead.
 
 A three-agent macro swarm by default (codex + claude researchers plus the lead), up
 to ten launched agents (five researchers, the lead, the image agent, the linker
@@ -455,13 +461,15 @@ for example `gemini_model=agy/gemini-4-hydrogen-xhigh`.
     approved tale's coder inherits it.
 
 The handoff contract: the lead writes `<name>__final.md` (instead of `<name>.md`) when
-the linker runs and registers its report whenever the linker or planner runs. The
-"Do not create `<name>/<name>.md`" instruction applies only when the linker runs. The
-linker derives its output directory from the registered label rather than the current
-date. It is an editor, not a researcher: it must not add claims or sources, and it
-leaves the lead's report as written when it disagrees with it. With `bead_id` and
-`plan=true`, registering a report is the end of the lead's and the linker's work: the
-planner owns the bead from there.
+the linker runs, registers its report whenever the linker, planner, or `bead_id` is set,
+and when `bead_id` is set links that registered path to `bead:<bead_id>` with
+`derives-from` (reporting any failure without failing its task). The "Do not create
+`<name>/<name>.md`" instruction applies only when the linker runs. The linker derives
+its output directory from the registered label rather than the current date. It is an
+editor, not a researcher: it must not add claims or sources, and it leaves the lead's
+report as written when it disagrees with it. With `bead_id` and `plan=true`, registering
+and linking its report is the end of the lead's work, and registering `<name>.md` is
+the end of the linker's work: the planner owns the bead from there.
 
 Execution matrix (default researchers cdx + cld). `diagrams` defaults to `false` even
 when `image=true`; the lead can include its own visuals in any row:

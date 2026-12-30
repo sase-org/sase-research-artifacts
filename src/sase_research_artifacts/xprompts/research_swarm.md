@@ -261,8 +261,7 @@ consolidated report.
 You are the lead researcher: no independent researchers ran for this dispatch, so you
 are running as a solo researcher on the request below.
 {% endif %}
-SASE derives your plan's links from the artifacts you read this turn; use
-`sase artifact read` for context you actually used.
+Use `sase artifact read` for context you actually used.
 
 Research request:
 
@@ -352,6 +351,18 @@ Steps:
    only the consolidated report, and do not pass `--move`. If registration fails,
    report that failure; do not report the task as fully complete.
 {%- endif %}
+{%- if bead_id %}
+
+6. After registration succeeds, link the report to `{{ bead_id }}` using the same
+   `research:<repo-relative-report-path>` label you registered in step 5:
+
+   sase artifact link add bead:{{ bead_id }} derives-from research:<repo-relative-report-path> "<what the work takes from it>"
+
+   Replace `<what the work takes from it>` with a concise one-line summary of what this
+   work takes from the report (for example,
+   "Sets the takeover rules and the two refusals", not "Lead research report"). If this
+   command fails, report the failure in your final response, but do not fail the task.
+{%- endif %}
 
 Final layout:
 
@@ -362,8 +373,8 @@ Final layout:
 ## Bead delivery (`{{ bead_id }}`, planner enabled)
 
 `{{ clan }}.plan` owns `{{ bead_id }}` and delivers it. You are not bound to it: finish
-after registering your report, and do NOT record a return on `{{ bead_id }}` or close
-it.
+after registering and linking your report, and do NOT record a return on `{{ bead_id }}`
+or close it.
 {%- elif run_linker %}
 
 ## Bead delivery (`{{ bead_id }}`, linker enabled)
@@ -422,8 +433,7 @@ request that opens the file (step 3).{%- if run_diagrams %} The only other conte
 add is the image agent's diagrams and captions, copied verbatim, plus a figure anchor
 and one short reference sentence for each diagram you place (step 3).{%- endif %}
 
-SASE derives your plan's links from the artifacts you read this turn; use
-`sase artifact read` for context you actually used.
+Use `sase artifact read` for context you actually used.
 
 Research request (context only; do not research it, but summarize it as the file's
 research query in step 3):
