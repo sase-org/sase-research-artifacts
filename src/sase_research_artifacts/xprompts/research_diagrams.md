@@ -58,7 +58,7 @@ A candidate passes when all of these hold:
   state lifecycle, an exchange between actors over time, a dependency structure, a
   phased plan, or a today-versus-proposed pair;
 - every box, arrow, and label restates something the report says;
-- it does not repeat a Mermaid diagram already in the report, a table, or a short list
+- it does not repeat an image or diagram already in the report, a table, or a short list
   that already shows every step, branch, and condition the diagram would draw. Never turn a table into a diagram.
 
 Reject anything one sentence already explains, short linear chains, refresh or

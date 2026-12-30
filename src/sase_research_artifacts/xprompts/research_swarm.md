@@ -96,11 +96,12 @@ input:
     description: Model alias or provider model for the `<clan>.image` agent.
   - name: diagrams
     type: bool
-    default: null
+    default: false
     description:
-      Propose validated Mermaid diagrams after the lead researcher finishes. When
-      null, follows `image`. `diagrams=true` implies the image segment and the
-      linker. `image=true diagrams=false` keeps the infographic without diagrams.
+      Propose validated Mermaid diagrams after the lead researcher finishes. Off by
+      default, even when `image=true`. `diagrams=true` implies the image segment and
+      the linker, with or without `image=true`. Pass `image=true, diagrams=true` to
+      generate both the infographic and diagram proposals.
   - name: linker
     type: bool
     default: false
@@ -199,7 +200,7 @@ macros:
 + ([{"short": "mus", "provider": "muse", "model": muse_model}] if muse and ("muse" | provider_enabled("hard")) else [])
 + ([{"short": "gem", "provider": "agy", "model": gemini_model}] if gemini and ("agy" | provider_enabled("hard")) else [])
 -%}
-{%- set run_diagrams = image if diagrams is none else diagrams -%}
+{%- set run_diagrams = diagrams -%}
 {%- set run_visual = image or run_diagrams -%}
 {%- set run_linker = linker or run_visual or audio -%}
 {%- set clan = bead_id if bead_id else "{@1}" -%}
@@ -239,6 +240,10 @@ output, but do not inspect the peer's report contents. If you encounter its file
 leave the report alone. The lead researcher will read every report and synthesize their
 findings after you have all finished.
 
+Leave figure creation and polish to the lead. If your research already produced a
+useful image, save it beside your draft with a name starting with the full draft stem
+(including the researcher suffix) and embed it with a relative link.
+
 {{ prompt }} #research(suffix={{ r.short }})
 
 ---
@@ -274,12 +279,12 @@ plan, so state your verdict (build, don't build, or not yet) plainly and give ev
 open question a recommended default.
 {%- endif %}
 
-When you author or carry over Mermaid diagrams, load `/mermaid_diagrams` before
-drafting, even when no image or diagrams companion runs. The skill has the shared
-figure-selection, styling, and PDF-render review rules. If the provider skill is not
-deployed, verify the edited plugin's guide with `sase macro show skill/mermaid_diagrams --format raw` (or
-`sase macro show /mermaid_diagrams --format raw`) and use the form this host supports.
-This guidance does not enable a companion diagrams agent.
+Make sure your report is concise, easy to understand, and contains great visuals. Use
+the form that makes the finding clearest. Reuse a strong visual or make your own.
+Check that each visual you include renders, is legible at report size, and matches the
+evidence. Simplify or omit any that fail. Save new image files beside the report with
+names starting with the report's stem. Embed local images with relative links and
+descriptive alt text.
 
 The researchers' registered reports:
 
@@ -308,12 +313,17 @@ Steps:
 3. Pick a descriptive stem `<name>` that collides with nothing in the month directory
    (do NOT end the name with `_consolidated` or `_<YYYYmmdd>` or anything similar unless
    it relates to the research topic), create `<month-dir>/<name>/`, and move each report
-   inside it as `<name>__<suffix>.md`, preserving its existing suffix. Each report's
-   `source_path` is provenance for where it lives in your own opened research checkout;
-   resolve its canonical repo-relative path there before moving it. Never modify the
-   other agents' checkouts or the stored snapshot recorded at `ref` — only the copy in
-   your own checkout moves. Preserve every file and never overwrite: on any collision,
-   pick a different stem first.
+   inside it as `<name>__<suffix>.md`, preserving its existing suffix. Also move each
+   draft's own linked image files with it into `<month-dir>/<name>/`, keeping their
+   image basenames unchanged so its relative links still resolve (for example,
+   `latency__cdx.md` can become `queues/queues__cdx.md` while its relative link to
+   `latency__cdx-bars.png` still works); leave shared or unrelated files alone, and
+   check the links after the move (including in the consolidated report if reused).
+   Each report's `source_path` is provenance for where it lives in your own opened
+   research checkout; resolve its canonical repo-relative path there before moving it.
+   Never modify the other agents' checkouts or the stored snapshot recorded at `ref` —
+   only the copy in your own checkout moves. Preserve every file and never overwrite:
+   on any collision, pick a different stem first.
 4. Write the consolidated report to `<name>/{{ lead_report }}`: merge the strongest findings
    from every report above and your own research, resolve conflicts, cut duplication,
    and add missing critical context without unnecessary length.
@@ -481,7 +491,7 @@ Steps:
 
 2. **Inventory what must survive.** Before writing, list every finding, recommendation,
    caveat, open question, confidence statement, number, date, version, code block,
-   table{%- if tables_to_lists %} (record its cells; step 3 converts each one into a list){%- endif %}, and link in the
+   image, table{%- if tables_to_lists %} (record its cells; step 3 converts each one into a list){%- endif %}, and link in the
    lead's report.{%- if run_diagrams %} For each manifest diagram, record its ID against
    the one lead block (paragraph or list item) that contains its `anchor`. Mark a
    diagram whose anchor matches zero or several blocks as omitted. Mark every diagram after the fifth in manifest order as omitted (over the cap).{%- endif %}
@@ -687,7 +697,9 @@ Steps:
    Confirm every cell of every table in the lead's report appears in the new file.{%- if tables_to_lists %} When
    `pandoc` is available, confirm no table survives:
    `pandoc <file> -f markdown -t json | grep -o -i -E '"t":"Table"|"t":"RawBlock","c":\["html","<table' | wc -l`
-   prints `0`.{%- endif %} Every Mermaid diagram from the lead's report is still present.
+   prints `0`.{%- endif %}
+   Every image and Mermaid diagram from the lead's report is still present; confirm each
+   local image target and alt text match the step-2 inventory.
    {%- if run_diagrams %} Every manifest diagram appears exactly once, byte-identical,
    or is named as omitted. Every accepted diagram sits inside exactly one figure-anchor
    `<div>` holding only its fence and caption, and its reference sentence links to it:

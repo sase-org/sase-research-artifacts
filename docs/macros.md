@@ -66,8 +66,8 @@ or fifth diagram must answer a reader question that no higher-ranked proposal co
 and must anchor in a `##` section that holds no other proposal. Five is a ceiling, not
 a target. A candidate passes when it answers a named reader question faster than
 prose, it shows order, branching, state, ownership, or before versus after, every box,
-arrow, and label restates the report, and it does not repeat a diagram already in the
-report, a table, or a short list that already shows every step. Zero is right when no
+arrow, and label restates the report, and it does not repeat an image or diagram already
+in the report, a table, or a short list that already shows every step. Zero is right when no
 reader question survives, which is a success for surveys. Never reach zero just
 because the infographic already covers a topic.
 
@@ -288,9 +288,9 @@ recommendation, then hands off to `#research` to write it up.
 | `muse_model`            | model | `muse/muse-spark-1.3-contributor@xhigh` | Model for `<clan>.mus` (carries SASE's `warn` advisory)  |
 | `gemini_model`          | model | `agy/gemini-4-neon-xhigh`               | Model for `<clan>.gem`; no `@effort` suffix              |
 | `lead_model`            | model | `@xlarge`                               | Model for `<clan>.final` (`@xxlarge` opts into Fable/Carbon) |
-| `image`                 | bool | `false`                                 | Opt into `<clan>.image` (implies the linker; also diagrams unless `diagrams=false`) |
+| `image`                 | bool | `false`                                 | Opt into `<clan>.image` for the companion infographic (implies the linker; does not enable `diagrams`) |
 | `image_model`           | model | `@image`                                | Model for `<clan>.image`                                 |
-| `diagrams`              | bool | `null`                                  | Follows `image` when null; `diagrams=true` implies the image segment and the linker |
+| `diagrams`              | bool | `false`                                 | Opt into the separate `#research/diagrams` Mermaid proposal pass (off by default, even when `image=true`; implies `<clan>.image` and the linker) |
 | `linker`                | bool | `false`                                 | Opt into `<clan>.linker` (always runs with `image=true`, `diagrams=true`, or `audio=true`) |
 | `linker_model`          | model | `@xlarge`                               | Model for `<clan>.linker`                                |
 | `tables_to_lists`       | bool | `false`                                 | Linker converts every table into a list for the PDF (linker runs only) |
@@ -347,14 +347,16 @@ need a budget of at least 2 to run concurrently). Explicit `runners=0` still ren
 as `%q(0, w=0.25)` on every launched segment, and SASE rejects that authored value at launch.
 The ten model inputs can be supplied independently, for example
 `#research_swarm(codex_model=@codex, claude_model=@opus, lead_model=@xlarge): ...`.
-Omitting them preserves the defaults below. The opt-in image segment uses
-`image_model` (default `@image`), for example
-`#research_swarm(prompt="A research topic", image=true)`.
-`diagrams` is a nullable bool that follows `image` when omitted, for example
-`#research_swarm(prompt="A research topic", diagrams=true)` (image segment with only
-`#research/diagrams`) or
-`#research_swarm(prompt="A research topic", image=true, diagrams=false)` (infographic
-without diagrams).
+Omitting them preserves the defaults below. The lead chooses and checks the report's own visuals under any flag combination
+(reusing strong visuals from drafts, saving new image files beside the report, or
+authoring inline diagrams). The companion infographic (`image=true`) and separate
+Mermaid proposal pass (`diagrams=true`) are independent opt-in jobs on `<clan>.image`,
+which uses `image_model` (default `@image`):
+`#research_swarm(prompt="A research topic", image=true)` generates only the
+infographic, `#research_swarm(prompt="A research topic", diagrams=true)` runs only
+`#research/diagrams`, and
+`#research_swarm(prompt="A research topic", image=true, diagrams=true)` runs both.
+`diagrams` defaults to `false` even when `image=true`.
 The opt-in linker segment uses `linker_model` (default `@xlarge`), for example
 `#research_swarm(prompt="A research topic", linker=true)` and
 `#research_swarm(prompt="A research topic", image=true, tables_to_lists=true)`.
@@ -403,29 +405,40 @@ for example `gemini_model=agy/gemini-4-hydrogen-xhigh`.
 6. **`<clan>.final`** -- the lead researcher (`@xlarge`, or `@xxlarge` to consolidate
    with Claude Fable or Gemini Carbon), waiting on every surviving
    researcher (no waits when none ran, running solo instead), who reads the registered
-   reports, does further research, and writes a consolidated report merging every
-   perspective. Individual researcher reports move to `<name>__<short>.md` under
-   `<name>/`, preserving each report's existing suffix; the consolidated report is
-   `<name>/<name>.md`. Carries the clan's tribe/summary declaration, except when
-   `bead_id` and `plan=true` move it to the planner.
+   reports, does further research, and writes a concise consolidated report with great
+   visuals merging every perspective. Under any flag combination (including solo runs),
+   the lead chooses the visual form that makes each finding clearest (reusing strong
+   visuals, saving new image files beside the report with names starting with the
+   report's stem and embedding them with relative links and descriptive alt text, or
+   authoring inline diagrams), checks that each visual renders, is legible at report
+   size, and matches the evidence, and simplifies or omits any that fail. Individual
+   researcher reports move to `<name>__<short>.md` under `<name>/`, preserving each
+   report's existing suffix, along with each draft's own linked image files (keeping
+   image basenames unchanged so relative links keep resolving, checking links after the
+   move including in the consolidated report if reused, and leaving shared or unrelated
+   files alone); the consolidated report is `<name>/<name>.md` (or
+   `<name>/<name>__final.md` when the linker runs). Carries the clan's tribe/summary
+   declaration, except when `bead_id` and `plan=true` move it to the planner.
 7. **`<clan>.image`** -- optional; runs when `image=true` or `diagrams=true`.
    Waits on and forks from the lead's segment. Runs `#research/image` when
-   `image=true` and/or `#research/diagrams` when diagrams are enabled (after the
-   infographic brief, with the lead's registered report listed above it), using
-   `image_model` (default `@image`).
+   `image=true` and/or `#research/diagrams` when `diagrams=true` (opt-in; after the
+   infographic brief when both are set, with the lead's registered report listed above
+   it), using `image_model` (default `@image`).
 8. **`<clan>.linker`** -- optional; runs when `linker=true`, and always when
    `image=true`, `diagrams=true`, or `audio=true`. Waits on the lead (and on the
    image agent whenever that segment runs, and on the audio agent when
    `audio=true`) without forking, finds the lead's `<name>__final.md` through
    `wait.artifacts`, and writes and registers the canonical, well-structured
-   `<name>.md`. The file opens with the title, then a short research-query summary
+   `<name>.md`. Regardless of flags, the linker inventories and preserves every image
+   (checking local targets and alt text) and Mermaid diagram from the lead's report.
+   The file opens with the title, then a short research-query summary
    of the swarm's `prompt`, then the listen card when audio succeeded, then the
-   infographic when one was generated, then the `## Bottom line` / `## Overview`
-   section. Diagrams never enter that opening sequence. Restructured sections with
-   checked links and in-document jump links follow; every placed diagram is an anchored
-   figure introduced by one linking sentence. By default it keeps the lead's tables as
-   tables, and with `tables_to_lists=true` it converts each table into a list with one
-   item per row.
+   infographic when `image=true`, then the `## Bottom line` / `## Overview`
+   section. Proposed diagrams never enter that opening sequence. Restructured sections
+   with checked links and in-document jump links follow; when `diagrams=true`, every
+   placed proposed diagram is an anchored figure introduced by one linking sentence. By
+   default it keeps the lead's tables as tables, and with `tables_to_lists=true` it
+   converts each table into a list with one item per row.
 9. **`<clan>.audio`** -- optional; when `audio=true`, waits only on the lead and
    never on the linker, running alongside the optional image agent, forks from
    the lead's segment, then runs `#research/audio(edition=<audio_edition>)`
@@ -452,18 +465,19 @@ leaves the lead's report as written when it disagrees with it. With `bead_id` an
 `plan=true`, registering a report is the end of the lead's and the linker's work: the
 planner owns the bead from there.
 
-Execution matrix (default researchers cdx + cld). `diagrams` follows `image` when
-omitted:
+Execution matrix (default researchers cdx + cld). `diagrams` defaults to `false` even
+when `image=true`; the lead can include its own visuals in any row:
 
-| `audio` | `image` | `diagrams` | `linker` arg | Agents | Lead writes  | Hook-eligible file                 |
-| ------- | ------- | ---------- | ------------ | ------ | ------------ | ---------------------------------- |
-| false   | false   | (follows)  | false        | 3      | `<name>.md`  | lead's `<name>.md`                 |
-| false   | false   | (follows)  | true         | 4      | `__final.md` | linker's `<name>.md`               |
-| false   | false   | true       | (implied)    | 5      | `__final.md` | linker's `<name>.md` + diagrams    |
-| false   | true    | (follows)  | (implied)    | 5      | `__final.md` | linker's `<name>.md` + infographic |
-| false   | true    | false      | (implied)    | 5      | `__final.md` | linker's `<name>.md` + infographic |
-| true    | false   | (follows)  | (implied)    | 5      | `__final.md` | linker's `<name>.md` + listen card |
-| true    | true    | (follows)  | (implied)    | 6      | `__final.md` | both companions                    |
+| `audio` | `image` | `diagrams` | `linker` arg | Agents | Lead writes  | Hook-eligible file                               |
+| ------- | ------- | ---------- | ------------ | ------ | ------------ | ------------------------------------------------ |
+| false   | false   | false      | false        | 3      | `<name>.md`  | lead's `<name>.md`                               |
+| false   | false   | false      | true         | 4      | `__final.md` | linker's `<name>.md`                             |
+| false   | false   | true       | (implied)    | 5      | `__final.md` | linker's `<name>.md` + proposed diagrams         |
+| false   | true    | false      | (implied)    | 5      | `__final.md` | linker's `<name>.md` + infographic               |
+| false   | true    | true       | (implied)    | 5      | `__final.md` | linker's `<name>.md` + infographic + diagrams    |
+| true    | false   | false      | (implied)    | 5      | `__final.md` | linker's `<name>.md` + listen card               |
+| true    | true    | false      | (implied)    | 6      | `__final.md` | linker's `<name>.md` + infographic + listen card |
+| true    | true    | true       | (implied)    | 6      | `__final.md` | infographic + proposed diagrams + listen card    |
 
 `image=true`, `diagrams=true`, or `audio=true` implies the linker: only the
 linker's `<name>.md` is hook-eligible. Proposed diagrams are placed inside that
@@ -480,7 +494,7 @@ implementation. Wait on `.final` for findings or `.linker` for the published rep
 
 ### Diagram handoff
 
-When diagrams run, the image agent proposes zero to five validated Mermaid
+When diagrams run (`diagrams=true`), the image agent proposes zero to five validated Mermaid
 diagrams in `<name>.diagrams.md` (more than three only for a complex report) and
 always sets the `diagrams` variable. The linker reads that variable and the matching
 `diagrams:` wait artifact, binds each proposal to the one lead block that contains
@@ -563,8 +577,11 @@ Each researcher is told the other researchers' agent IDs (`` `<clan>.<short>` ``
 and the `__<short>.md` suffix its report filename will end with, and is explicitly
 instructed not to seek out or read a peer's report, or its findings indirectly via the
 peer's chat transcript, for the duration of the current swarm. With no peers, the
-researcher is told it is the only independent researcher. Combining the reports remains
-the lead's responsibility.
+researcher is told it is the only independent researcher. Researchers are also told to
+leave figure creation and polish to the lead; if their research already produced a
+useful image, they save it beside the draft with a name starting with the full draft
+stem (including the researcher suffix) and embed it with a relative link. Combining the
+reports and choosing the report's visuals remain the lead's responsibility.
 
 The lead's prompt no longer reads its predecessors' chat transcripts to discover their
 report paths. Instead it renders a raw-protected loop over sase's runtime `wait`

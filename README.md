@@ -130,12 +130,17 @@ diagnostic rather than running someone else's command on your machine.
   lead by default (three agents), grok, muse, and gemini opt-in via `grok=true` /
   `muse=true` / `gemini=true`,
   or five agents with the default set when `image=true` or `diagrams=true` opts into
-  the image segment (`image=true` implies diagrams and the linker, which opens the
-  report with a research-query summary and embeds the infographic directly above the
-  published report's bottom line; `diagrams=true` alone runs `#research/diagrams`
-  without the infographic; `image=true diagrams=false` keeps the infographic only),
-  plus an optional linker agent via `linker=true`
-  (`linker_model`, default `@xlarge`), for example
+  the image segment. Under any flag combination (including default and solo runs),
+  researchers leave figure creation and polish to the lead, and the lead chooses and
+  checks the report's own visuals (reusing strong draft images, saving new image files
+  beside the report, or authoring inline diagrams). Companion outputs are separate
+  opt-in jobs: `image=true` generates an infographic and implies the linker (which opens
+  the report with a research-query summary and embeds the infographic directly above the
+  published report's bottom line); `diagrams=true` is off by default even when
+  `image=true`, implies the image segment and the linker, and runs `#research/diagrams`
+  without the infographic; pass `image=true, diagrams=true` to generate both the
+  infographic and proposed Mermaid diagrams. Also supports an optional linker agent via
+  `linker=true` (`linker_model`, default `@xlarge`), for example
   `#research_swarm(prompt="A research topic", linker=true)` (optional `tables_to_lists`,
   default `false`, has the linker convert tables into PDF-friendly lists),
   plus an optional audio
@@ -144,9 +149,11 @@ diagnostic rather than running someone else's command on your machine.
   independent lead-dependent media agents that run in parallel: each waits only on
   the lead, and the audio agent narrates the lead's `<name>__final.md` with a
   generated podcast title card, completing with `sase var set audio` even on a
-  failed TTS render. The linker joins all enabled outputs, places any accepted
-  Mermaid diagrams from the image agent's companion manifest, anchors each placed
-  diagram, and references it with one in-text local link. It publishes `<name>.md`
+  failed TTS render. The linker preserves every image and Mermaid diagram from the
+  lead's report regardless of flags, joins all enabled companion outputs, places any
+  accepted Mermaid diagrams from the image agent's companion manifest when
+  `diagrams=true`, anchors each placed diagram, and references it with one in-text local
+  link. It publishes `<name>.md`
   with a listen card plus `audio:` frontmatter when the render succeeded.
   The audio agent forks the lead to run `#research/audio(edition=<audio_edition>)`
   (requires `sase plugin install listen`, or `uv tool install sase-listen`).
@@ -181,10 +188,12 @@ diagnostic rather than running someone else's command on your machine.
   `@xlarge`, the `image` alias, `@xlarge`, the `audio` alias, and `@xlarge`.
   Example: `#research_swarm(codex_model=@codex, claude_model=@opus,
   lead_model=@xlarge): compare approaches`.
-  Image example:
+  Image example (infographic only):
   `#research_swarm(prompt="A research topic", image=true)`.
   Diagrams-only example:
   `#research_swarm(prompt="A research topic", diagrams=true)`.
+  Combined infographic and diagrams example:
+  `#research_swarm(prompt="A research topic", image=true, diagrams=true)`.
   Audio examples (brief by default):
   `#research_swarm(prompt="A research topic", audio=true)`.
   `#research_swarm(prompt="A research topic", audio=true, audio_edition=full)`.
@@ -197,17 +206,10 @@ diagnostic rather than running someone else's command on your machine.
 
 The shared source is `src/sase_research_artifacts/skills/mermaid_diagrams.md`. SASE
 discovers it from the plugin resources as the on-demand `/mermaid_diagrams` skill and
-the inline `#skill/mermaid_diagrams` macro. The diagrams image segment inlines the guide
-once; the swarm lead gets an on-demand pointer whenever it may author or carry over
-Mermaid, even when `image=false` and `diagrams=false`, and `#research(diagrams=true)`
-is a second on-demand consumer. The pointer does not start a
-companion diagrams agent.
-
-If the provider skill is not deployed, the lead checks the plugin source with
-`sase macro show skill/mermaid_diagrams --format raw` (or
-`sase macro show /mermaid_diagrams --format raw`) and uses the form supported by that
-host. A same-named home source at `~/sase/skills/mermaid_diagrams.md` overrides the
-plugin default through SASE's first-source-wins skill discovery.
+the inline `#skill/mermaid_diagrams` macro. The opt-in `#research/diagrams` pass
+inlines the guide once, and `#research(diagrams=true)` loads it on demand. A
+same-named home source at `~/sase/skills/mermaid_diagrams.md` overrides the plugin
+default through SASE's first-source-wins skill discovery.
 
 The guide's complete render procedure uses a short `TMPDIR`, a locked neutral PDF
 config, pinned `@mermaid-js/mermaid-cli@12.0.0` before global `mmdc`, and one retained

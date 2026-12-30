@@ -294,22 +294,75 @@ def test_mermaid_diagram_skill_generated_round_trip() -> None:
     assert "{% endraw %}" not in generated
 
 
-def test_research_swarm_points_only_the_lead_to_the_skill() -> None:
+def test_research_swarm_lead_chooses_visuals_and_researchers_hand_off() -> None:
+    lead_guidance = (
+        "Make sure your report is concise, easy to understand, and contains great "
+        "visuals. Use\nthe form that makes the finding clearest. Reuse a strong "
+        "visual or make your own.\nCheck that each visual you include renders, is "
+        "legible at report size, and matches the\nevidence. Simplify or omit any "
+        "that fail. Save new image files beside the report with\nnames starting with "
+        "the report's stem. Embed local images with relative links and\ndescriptive "
+        "alt text."
+    )
+    researcher_handoff = (
+        "Leave figure creation and polish to the lead. If your research already "
+        "produced a\nuseful image, save it beside your draft with a name starting "
+        "with the full draft stem\n(including the researcher suffix) and embed it "
+        "with a relative link."
+    )
+
     for options in (
-        {"diagrams": True},
-        {"image": True, "diagrams": False},
         {},
+        {"linker": True},
+        {"image": True},
+        {"diagrams": True},
+        {"image": True, "diagrams": True},
+        {"image": True, "diagrams": False},
     ):
         segments = _swarm_segments({}, **options)
         lead = next(
             segment for segment in segments if "You are the lead researcher" in segment
         )
-        assert "/mermaid_diagrams" in lead
-        assert "sase macro show skill/mermaid_diagrams --format raw" in lead
-        assert "sase macro show /mermaid_diagrams --format raw" in lead
+        assert lead_guidance in lead
+        assert "linked image files with it into `<month-dir>/<name>/`" in lead
+        assert "latency__cdx-bars.png" in lead
+        assert "leave shared or unrelated files alone" in lead
+        assert "check the links after the move" in lead
+        assert "mermaid" not in lead.lower()
+        assert "/mermaid_diagrams" not in lead
+        assert "sase macro show skill/mermaid_diagrams" not in lead
         assert "#skill/mermaid_diagrams" not in lead
-        assert "## Mermaid diagram craft" not in lead
-        assert "/mermaid_diagrams" not in "\n".join(segments[:2])
+
+    solo_args = {
+        "codex": "false",
+        "claude": "false",
+        "grok": "false",
+        "muse": "false",
+        "gemini": "false",
+    }
+    for options in ({}, {"linker": True}, {"image": True}, {"diagrams": True}):
+        solo_segments = _swarm_segments(solo_args, **options)
+        solo_lead = next(
+            segment
+            for segment in solo_segments
+            if "You are the lead researcher" in segment
+        )
+        assert lead_guidance in solo_lead
+        assert "linked image files" not in solo_lead
+        assert "latency__cdx-bars.png" not in solo_lead
+        assert "mermaid" not in solo_lead.lower()
+        assert "/mermaid_diagrams" not in solo_lead
+
+    all_five = _swarm_segments({"grok": "true", "muse": "true", "gemini": "true"})
+    researchers = all_five[:5]
+    assert len(researchers) == 5
+    for short, researcher in zip(
+        ("cdx", "cld", "grk", "mus", "gem"), researchers, strict=True
+    ):
+        assert f"%id({short}, clan={{@1}})" in researcher
+        assert researcher_handoff in researcher
+        assert "mermaid" not in researcher.lower()
+        assert "/mermaid_diagrams" not in researcher
 
 
 def test_input_types_yml_is_importable_from_the_package() -> None:
@@ -455,6 +508,8 @@ def test_research_diagrams_answers_reader_questions() -> None:
     assert "one sentence already explains" in content
     assert "short linear chains" in content
     assert "recompute fan-ins" in content
+    assert "it does not repeat an image or diagram already in the report" in content
+    assert "it does not repeat a Mermaid diagram already in the report" not in content
     assert "repeats of an existing diagram, table, or list" in content
     assert "zero figures for a survey is a success" in content
     assert "Never reach zero just because the infographic" in content
@@ -515,19 +570,25 @@ def _rendered_image_segment(*, image: bool, diagrams: bool | None) -> str:
 
 
 def test_rendered_image_segment_inlines_guide_only_with_diagrams() -> None:
-    rendered = _rendered_image_segment(image=False, diagrams=True)
-    assert rendered.count("## Know the one thing the figure says") == 1
-    assert "Revise at most twice and then drop a figure that still fails" in rendered
-    assert "classDef focus fill:#E8F1FB" in rendered
-    assert 'Q{{"Is the diagram valid?"}}' in rendered
-    assert "#skill/mermaid_diagrams" not in rendered
-    assert "{% raw %}" not in rendered
-    assert "{% endraw %}" not in rendered
+    for image in (False, True):
+        rendered = _rendered_image_segment(image=image, diagrams=True)
+        assert rendered.count("## Know the one thing the figure says") == 1
+        assert "Revise at most twice and then drop a figure that still fails" in (
+            rendered
+        )
+        assert "classDef focus fill:#E8F1FB" in rendered
+        assert 'Q{{"Is the diagram valid?"}}' in rendered
+        assert "#skill/mermaid_diagrams" not in rendered
+        assert "{% raw %}" not in rendered
+        assert "{% endraw %}" not in rendered
 
-    without = _rendered_image_segment(image=True, diagrams=False)
-    assert "## Know the one thing the figure says" not in without
-    assert "Revise at most twice and then drop a figure that still fails" not in without
-    assert "classDef focus fill:#E8F1FB" not in without
+    for diagrams in (None, False):
+        without = _rendered_image_segment(image=True, diagrams=diagrams)
+        assert "## Know the one thing the figure says" not in without
+        assert "Revise at most twice and then drop a figure that still fails" not in (
+            without
+        )
+        assert "classDef focus fill:#E8F1FB" not in without
 
 
 def test_linker_treats_question_and_review_as_audit_notes() -> None:
@@ -723,7 +784,7 @@ def test_research_swarm_declares_typed_input() -> None:
     assert xp.inputs[14].default == "@xlarge"
     assert xp.inputs[15].default is False
     assert xp.inputs[16].default == "@image"
-    assert xp.inputs[17].default is None
+    assert xp.inputs[17].default is False
     assert xp.inputs[18].default is False
     assert xp.inputs[19].default == "@xlarge"
     assert xp.inputs[20].default is False
@@ -949,10 +1010,9 @@ def test_research_swarm_can_opt_into_image_agent() -> None:
     assert "%wait:{@1}.final" in image
     assert "#fork:{@1}.final" in image
     assert "#research/image" in image
-    assert "#research/diagrams" in image
-    assert image.index("#research/image") < image.index("#research/diagrams")
-    assert _WAIT_ARTIFACTS_LOOP in image
-    assert "The lead researcher's registered report:" in image
+    assert "#research/diagrams" not in image
+    assert _WAIT_ARTIFACTS_LOOP not in image
+    assert "The lead researcher's registered report:" not in image
     assert "%m:@image" in image
     assert "%model:@image" not in image
     assert "%if(" not in image
@@ -960,14 +1020,29 @@ def test_research_swarm_can_opt_into_image_agent() -> None:
     assert "%wait:{@1}.final" in linker
     assert "%wait:{@1}.image" in linker
     assert "<name>_infographic.png" in linker
-    assert "<name>.diagrams.md" in linker
+    assert "<name>.diagrams.md" not in linker
     assert "<name>__final.md" in final
+
+    combined = _swarm_segments({}, image=True, diagrams=True)
+    assert len(combined) == 5
+    *_, combined_final, combined_image, combined_linker = combined
+    assert "#research/image" in combined_image
+    assert "#research/diagrams" in combined_image
+    assert combined_image.index("#research/image") < combined_image.index(
+        "#research/diagrams"
+    )
+    assert _WAIT_ARTIFACTS_LOOP in combined_image
+    assert "The lead researcher's registered report:" in combined_image
+    assert "<name>_infographic.png" in combined_linker
+    assert "<name>.diagrams.md" in combined_linker
+    assert "<name>__final.md" in combined_final
 
 
 def test_research_swarm_dependency_graph_preserved() -> None:
     cdx, cld, grk, mus, gem, final, image, linker, audio = _swarm_segments(
         {"grok": "true", "muse": "true", "gemini": "true"},
         image=True,
+        diagrams=True,
         audio=True,
     )
 
@@ -1800,7 +1875,7 @@ def test_research_swarm_image_implies_linker_without_duplicates() -> None:
 def test_research_swarm_diagrams_image_matrix(
     image: bool, diagrams: bool | None
 ) -> None:
-    run_diagrams = image if diagrams is None else diagrams
+    run_diagrams = bool(diagrams)
     run_visual = image or run_diagrams
     segments = _swarm_segments(
         {"tables_to_lists": "true"}, image=image, diagrams=diagrams
@@ -1851,7 +1926,12 @@ def test_research_swarm_diagrams_image_matrix(
     linker_seg = linker_segments[0]
     assert "%wait:{@1}.image" in linker_seg
     assert "or a diagram" in linker_seg
-    assert "Every Mermaid diagram from the lead's report is still present" in linker_seg
+    assert "image, table" in linker_seg
+    assert (
+        "Every image and Mermaid diagram from the lead's report is still present"
+        in linker_seg
+    )
+    assert "local image target and alt text match the step-2 inventory" in linker_seg
     if image:
         assert "#research/image" in image_seg
     else:
@@ -2280,7 +2360,12 @@ def test_research_swarm_linker_renders_diagram_handoff_at_launch() -> None:
 def test_research_swarm_linker_diagram_rules_present_when_diagrams_off() -> None:
     linker = _swarm_segments({"tables_to_lists": "true"}, linker=True)[-1]
     assert "or a diagram" in linker
-    assert "Every Mermaid diagram from the lead's report is still present" in linker
+    assert "image, table" in linker
+    assert (
+        "Every image and Mermaid diagram from the lead's report is still present"
+        in linker
+    )
+    assert "local image target and alt text match the step-2 inventory" in linker
     assert _AGENTS_DIAGRAMS_LOOP not in linker
     assert _WAIT_DIAGRAMS_ARTIFACTS_LOOP not in linker
     assert "**Place proposed diagrams.**" not in linker
@@ -2288,6 +2373,22 @@ def test_research_swarm_linker_diagram_rules_present_when_diagrams_off() -> None
     assert "<name>.diagrams.md" not in linker
     assert "%wait:{@1}.image" not in linker
     assert "after the fifth in manifest order" not in linker
+
+    for options in (
+        {"linker": True},
+        {"image": True},
+        {"diagrams": True},
+        {"image": True, "diagrams": True},
+    ):
+        plain_linker = _swarm_segments({}, **options)[-1]
+        assert "image, table, and link in the" in plain_linker
+        assert (
+            "Every image and Mermaid diagram from the lead's report is still present"
+            in plain_linker
+        )
+        assert (
+            "local image target and alt text match the step-2 inventory" in plain_linker
+        )
 
 
 def test_research_swarm_figure_anchor_text_is_gated() -> None:
@@ -2323,6 +2424,7 @@ def test_research_swarm_figure_links_do_not_look_like_macro_syntax() -> None:
         _swarm_segments({}, linker=True),
         _swarm_segments({}, image=True),
         _swarm_segments({}, diagrams=True),
+        _swarm_segments({}, image=True, diagrams=True),
         _swarm_segments({}, image=True, diagrams=False),
         _swarm_segments({}, audio=True),
         _swarm_segments({}, image=True, audio=True),
@@ -2366,8 +2468,13 @@ def test_research_swarm_linker_final_layout_publishes_report() -> None:
 
     image_linker = _swarm_segments({}, image=True)[-1]
     assert "├── <name>_infographic.png" in image_linker
-    assert "├── <name>.diagrams.md (optional)" in image_linker
+    assert "<name>.diagrams.md" not in image_linker
     assert image_linker.rstrip().endswith("└── <name>.md\n```")
+
+    combined_linker = _swarm_segments({}, image=True, diagrams=True)[-1]
+    assert "├── <name>_infographic.png" in combined_linker
+    assert "├── <name>.diagrams.md (optional)" in combined_linker
+    assert combined_linker.rstrip().endswith("└── <name>.md\n```")
 
     diagrams_linker = _swarm_segments({}, diagrams=True)[-1]
     assert "<name>_infographic.png" not in diagrams_linker
