@@ -377,8 +377,8 @@ The opt-in planner uses `plan_model` (default `@xlarge`), for example
 does not launch it. The planner waits only on the lead, reads its registered report
 through `#research/plan`, and proposes a plan through the normal human-reviewed plan
 gate. It runs beside the image, audio, and linker agents; publication never waits for
-plan review. It queues like every other member. SASE's `queue.role_weights.coder`
-setting, when set, gives the coder of an approved plan its own weight.
+plan review. It queues like every other member. The coder of an approved plan is a
+`worker`, so SASE's `roles.worker` settings set its weight and capacity.
 The `muse-spark-1.3-contributor` default carries SASE's `warn` model advisory
 ("trains on your data"), which is part of why `muse` defaults off. SASE's `agy`
 adapter rejects explicit `@effort` suffixes, so the `gemini_model` default carries
