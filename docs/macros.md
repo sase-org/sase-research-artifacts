@@ -341,7 +341,9 @@ agent: it runs inside the image segment. `plan=true` adds one planning agent to 
 combination, without implying the linker or changing the lead's output file.
 Optional `wait` gates only the researchers. Optional `priority`
 applies to every launched agent when supplied (lower values start first); omission uses
-SASE's implicit queue priority. With neither `priority` nor `runners`, no segment authors a `%q` directive: each member
+SASE's implicit queue priority. Every non-planner segment carries `%role:researcher`
+(as do the single-researcher `#research*` macros), while the planner segment keeps
+`%role:planner` via `#research/plan`. With neither `priority` nor `runners`, no segment authors a `%q` directive: each member
 has SASE's default weight of 1.0 and waits for room under this machine's effective
 `max_running_agents` limit. `runners` has no default; when supplied, every segment
 authors `%q(N)`, and the budget `N` replaces that limit for each member. `N` must be a

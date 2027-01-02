@@ -217,7 +217,7 @@ macros:
 {%- for r in researchers %}
 {%- set peers = researchers | rejectattr("short", "equalto", r.short) | list %}
 %id({{ reuse }}{{ r.short }}, clan={{ clan }})
-%m:{{ r.model }} {% if wait %}%wait:{{ wait }} {% endif %}#_queue
+%role:researcher %m:{{ r.model }} {% if wait %}%wait:{{ wait }} {% endif %}#_queue
 
 You are researcher {{ r.short }} in a {{ researchers | length }}-researcher swarm.
 {% if peers -%}
@@ -251,7 +251,7 @@ useful image, save it beside your draft with a name starting with the full draft
 {%- else -%}
 %clan({{ clan }}, tribe=research, summary=[[[bold]RESEARCH PROMPT:[/bold] {{ prompt | replace("[[", "[ [") | replace("]]", "] ]") }}]]) %id:{{ clan }}.final %m:{{ lead_model }}
 {%- endif %}
-{% for r in researchers %}%wait:{{ clan }}.{{ r.short }} {% endfor %}#_queue
+%role:researcher {% for r in researchers %}%wait:{{ clan }}.{{ r.short }} {% endfor %}#_queue
 
 {% if researchers -%}
 You are the lead researcher: {{ researchers | length }} independent {{ "researcher has" if researchers | length == 1 else "researchers have" }} reported on the request
@@ -407,7 +407,7 @@ bead:
 ---
 
 %if(should_run={{ run_visual }}) %id({{ reuse }}image, clan={{ clan }}) %m:{{ image_model }}
-%wait:{{ clan }}.final #_queue #fork:{{ clan }}.final{% if image %} #research/image{% endif %}
+%role:researcher %wait:{{ clan }}.final #_queue #fork:{{ clan }}.final{% if image %} #research/image{% endif %}
 {%- if run_diagrams %}
 
 The lead researcher's registered report:
@@ -419,7 +419,7 @@ The lead researcher's registered report:
 ---
 
 %if(should_run={{ run_linker }}) %id({{ reuse }}linker, clan={{ clan }}) %m:{{ linker_model }}
-%wait:{{ clan }}.final {% if run_visual %}%wait:{{ clan }}.image {% endif %}{% if audio %}%wait:{{ clan }}.audio {% endif %}#_queue
+%role:researcher %wait:{{ clan }}.final {% if run_visual %}%wait:{{ clan }}.image {% endif %}{% if audio %}%wait:{{ clan }}.audio {% endif %}#_queue
 
 You are the linker agent for a research swarm. The lead researcher,
 `{{ clan }}.final`, has written a consolidated report on the request below. Your job
@@ -753,7 +753,7 @@ printed `file:explicit:<id>` reference):
 ---
 
 %if(should_run={{ audio }}) %id({{ reuse }}audio, clan={{ clan }}) %m:{{ audio_model }}
-%wait:{{ clan }}.final #_queue #fork:{{ clan }}.final #research/audio(edition={{ audio_edition }})
+%role:researcher %wait:{{ clan }}.final #_queue #fork:{{ clan }}.final #research/audio(edition={{ audio_edition }})
 {%- if plan %}
 ---
 

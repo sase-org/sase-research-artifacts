@@ -22,6 +22,7 @@ input:
       render-checked with the `/mermaid_diagrams` skill. Off by default.
 ---
 
+%role:researcher
 {% if report_target %}
 Write this research to exactly this report file:
 

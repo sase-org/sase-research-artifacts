@@ -16,6 +16,7 @@ input:
       Rewrite the `<stem>_narration.md` script even when one already exists.
 ---
 
+%role:researcher
 Narrate a research report as an audio edition MP3.
 
 ## 1. Find the report

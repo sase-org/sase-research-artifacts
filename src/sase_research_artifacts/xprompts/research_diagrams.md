@@ -5,6 +5,7 @@ description:
   swarm lead's research report, in a companion manifest that the swarm linker places.
 ---
 
+%role:researcher
 Answer named reader questions with a few validated Mermaid figures for the lead's
 research report, writing them to a companion manifest for the swarm linker to place.
 The linker is the only publisher: you propose, it places or omits.
