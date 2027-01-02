@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.3.2](https://github.com/sase-org/sase-research-artifacts/compare/v0.3.1...v0.3.2) (2027-01-02)
+
+
+### Features
+
+* **diagrams:** add #research/diagrams macro and diagram manifest exclusion ([c56e3f7](https://github.com/sase-org/sase-research-artifacts/commit/c56e3f707b04b5cf9507dabf73e4063d4a9f8439))
+* **macros:** add %role:researcher to research swarm and solo research macros ([44c45fc](https://github.com/sase-org/sase-research-artifacts/commit/44c45fc2cb8d53436467d58524d094749d43642c))
+* **prompts:** use research field in planner, link lead report to bead, drop false claim ([9891ee5](https://github.com/sase-org/sase-research-artifacts/commit/9891ee5b51ef1497e6a53216f6541271b3420c6f))
+* **research-artifacts:** add balanced [@xxl](https://github.com/xxl) lead pool and rework [@image](https://github.com/image) routing ([b9aecfc](https://github.com/sase-org/sase-research-artifacts/commit/b9aecfc0f998a765005288385bf9bcb768efc0fb))
+* **research-diagrams:** answer reader questions via the inlined skill guide ([af3a591](https://github.com/sase-org/sase-research-artifacts/commit/af3a591c776d1d28206b55dbcb4be3c0d61aaada))
+* **research-diagrams:** drill into infographic panels with Mermaid ([9fcd3de](https://github.com/sase-org/sase-research-artifacts/commit/9fcd3dee97bcd0e4b4041eea93acc3c18d5200e7))
+* **research-diagrams:** finish Mermaid craft landing repairs ([1333261](https://github.com/sase-org/sase-research-artifacts/commit/133326168f8d5810a0b7e7f94191bf3111b3a6c1))
+* **research-diagrams:** let image agent propose up to five diagrams for complex reports ([cb95f3d](https://github.com/sase-org/sase-research-artifacts/commit/cb95f3d4135db788f7d5b9e77affb4432843f77a))
+* **research-swarm:** add diagrams flag and linker placement ([da1c380](https://github.com/sase-org/sase-research-artifacts/commit/da1c3809ca8880ae6d54c08f6bcb05a141db5f22))
+* **research-swarm:** add tables_to_lists input, off by default ([a8b1d74](https://github.com/sase-org/sase-research-artifacts/commit/a8b1d74ea0a8e70c53d4c247c25e5ea361775e8a))
+* **research-swarm:** bind the bead to the planner when the swarm plans ([12d9110](https://github.com/sase-org/sase-research-artifacts/commit/12d91105b4f43b61b1307e3efb46a7c05a67f496))
+* **research-swarm:** default Codex roles to GPT-6.3-Astra ([20eb887](https://github.com/sase-org/sase-research-artifacts/commit/20eb88780c6b48ffbaff9234a35c9c7124ee6e3a))
+* **research-swarm:** default Gemini researcher to agy/gemini-4-hydrogen-xhigh ([fec2ab7](https://github.com/sase-org/sase-research-artifacts/commit/fec2ab7b8854be1de45f65001222b22f715481ae))
+* **research-swarm:** default Gemini roles to Neon ([50b479b](https://github.com/sase-org/sase-research-artifacts/commit/50b479b23def0e633bd8be6fff4528ff008f3795))
+* **research-swarm:** drop the 1.5x budget and 0.25 weight ([65935e8](https://github.com/sase-org/sase-research-artifacts/commit/65935e83821e11ed5a7f1015619ef59f3034febb))
+* **research-swarm:** let the lead choose visuals and make diagrams opt-in ([476d799](https://github.com/sase-org/sase-research-artifacts/commit/476d799ecb77277bb0ea49cc35b178365baebbbe))
+* **research-swarm:** name swarms after their bead, without the research. prefix ([53857e6](https://github.com/sase-org/sase-research-artifacts/commit/53857e6330bdfeffd8ccd77ad3dd3c0e9449c34c))
+* **research-swarm:** reference placed diagrams with figure anchors ([6b56e47](https://github.com/sase-org/sase-research-artifacts/commit/6b56e4760cb83e8cd0873369752d04be2b317441))
+* **research-swarm:** render bead-bound identities and delivery ([4108508](https://github.com/sase-org/sase-research-artifacts/commit/410850872d2ef7c91ee97e4841989bf3a57b2cb4))
+* **research:** add diagrams input to #research ([8b03999](https://github.com/sase-org/sase-research-artifacts/commit/8b0399926ac042a49b31cff722d9622fe05c11b6))
+* **research:** add swarm plan companion ([e58ed97](https://github.com/sase-org/sase-research-artifacts/commit/e58ed97e033eeee9a0861c289b56f26ff9251a43))
+* **research:** rename custom alias to xxlarge ([140a7d9](https://github.com/sase-org/sase-research-artifacts/commit/140a7d97f828444b1dfbf03cbd935b1492ea0076))
+* **skills:** add mermaid diagram craft guidance ([b16687b](https://github.com/sase-org/sase-research-artifacts/commit/b16687b9254d7c8257ef66b09500d163c90a7707))
+
+
+### Bug Fixes
+
+* **release:** retarget published-minimum smoke to sase 0.18.0 ([1762395](https://github.com/sase-org/sase-research-artifacts/commit/17623956c379f580ad1931c927df0093d51feb91))
+* **research-diagrams:** replace bob checks with Mermaid CLI ([cf00e1e](https://github.com/sase-org/sase-research-artifacts/commit/cf00e1efe04760bfd1981634374a96ddcd2f8522))
+* **research-highlights:** admit only report-depth Markdown ([7e3817b](https://github.com/sase-org/sase-research-artifacts/commit/7e3817b2b9d75bce539890ee0f48d41a99347179))
+* **research-swarm:** preserve unbound member identities ([889223f](https://github.com/sase-org/sase-research-artifacts/commit/889223f9c879c8801104b245dcd807cf491ddc83))
+* **research-swarm:** restore unbound clan summaries ([6d1b34c](https://github.com/sase-org/sase-research-artifacts/commit/6d1b34cef48a53d95a0b25e1ee0e8e187fa92a0f))
+* **research:** never block a plan on its optional lineage link ([b59d7bf](https://github.com/sase-org/sase-research-artifacts/commit/b59d7bfe7d70cbf24272a0cd4c5cf2e452a11d1c))
+* **research:** resolve checkout paths at agent runtime ([73b3350](https://github.com/sase-org/sase-research-artifacts/commit/73b335096249aea1aed535c2f2f76c712a4230a7))
+
+
+### Documentation
+
+* name roles.worker as the setting for a planned coder ([ad656da](https://github.com/sase-org/sase-research-artifacts/commit/ad656da1497d7eb0936e177fc1a5f18a82f5d284))
+
 ## [0.3.1](https://github.com/sase-org/sase-research-artifacts/compare/v0.3.0...v0.3.1) (2026-10-14)
 
 
